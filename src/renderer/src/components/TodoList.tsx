@@ -3,11 +3,27 @@ import { Icon, type IconName } from './Icon'
 
 const META: Record<
   TodoItem['status'],
-  { icon: IconName; color: string; label: string; spin?: boolean }
+  { icon: IconName; color: string; badge: string; label: string; spin?: boolean }
 > = {
-  completed: { icon: 'check-circle', color: 'text-emerald-500 dark:text-emerald-400', label: 'Concluída' },
-  in_progress: { icon: 'loader', color: 'text-amber-500 dark:text-amber-400', label: 'Em andamento', spin: true },
-  pending: { icon: 'circle', color: 'text-slate-400 dark:text-slate-600', label: 'A fazer' }
+  completed: {
+    icon: 'check-circle',
+    color: 'text-emerald-500 dark:text-emerald-400',
+    badge: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+    label: 'Concluída'
+  },
+  in_progress: {
+    icon: 'loader',
+    color: 'text-amber-500 dark:text-amber-400',
+    badge: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+    label: 'Em andamento',
+    spin: true
+  },
+  pending: {
+    icon: 'circle',
+    color: 'text-slate-400 dark:text-slate-600',
+    badge: 'bg-slate-500/10 text-slate-500 dark:text-slate-400',
+    label: 'A fazer'
+  }
 }
 
 export function TodoList({
@@ -21,7 +37,6 @@ export function TodoList({
   const done = todos.filter((t) => t.status === 'completed').length
   const total = todos.length
   const pct = Math.round((done / total) * 100)
-  const current = todos.find((t) => t.status === 'in_progress')
 
   return (
     <div>
@@ -43,49 +58,36 @@ export function TodoList({
         </>
       )}
 
-      {/* destaque do que está sendo feito agora */}
-      {current && (
-        <div className="my-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2">
-          <div className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
-            <Icon name="loader" size={12} className="animate-spin" /> Fazendo agora
-          </div>
-          <div className="text-sm font-medium text-slate-800 dark:text-slate-100">
-            {current.activeForm || current.content}
-          </div>
-        </div>
-      )}
-
-      {/* lista completa de etapas */}
-      <ul className="space-y-1">
+      {/* lista completa de etapas — cada tarefa como um card */}
+      <ul className="space-y-1.5">
         {todos.map((t, i) => {
           const m = META[t.status]
           const isCurrent = t.status === 'in_progress'
           return (
             <li
               key={i}
-              className={`flex items-start gap-2.5 rounded-md px-2 py-1.5 ${
-                isCurrent ? 'bg-amber-500/5' : ''
+              className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 ${
+                isCurrent ? 'bg-amber-500/[0.06]' : 'bg-slate-500/[0.03] dark:bg-white/[0.02]'
               }`}
             >
-              <span className={`mt-0.5 shrink-0 ${m.color}`}>
-                <Icon name={m.icon} size={16} className={m.spin ? 'animate-spin' : ''} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div
-                  className={`text-sm leading-snug ${
-                    t.status === 'completed'
-                      ? 'text-slate-400 dark:text-slate-500'
-                      : isCurrent
-                        ? 'font-medium text-slate-900 dark:text-slate-100'
-                        : 'text-slate-700 dark:text-slate-300'
-                  }`}
-                >
-                  {t.content}
-                </div>
-                <div className={`text-[11px] ${m.color}`}>{m.label}</div>
-              </div>
-              <span className="mt-0.5 shrink-0 text-[11px] tabular-nums text-slate-300 dark:text-slate-600">
+              <span className="w-4 shrink-0 text-center text-[11px] tabular-nums text-slate-300 dark:text-slate-600">
                 {i + 1}
+              </span>
+              <span
+                title={t.content}
+                className={`min-w-0 flex-1 truncate text-[13px] ${
+                  t.status === 'completed'
+                    ? 'text-slate-400 dark:text-slate-500'
+                    : isCurrent
+                      ? 'font-medium text-slate-800 dark:text-slate-100'
+                      : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {t.content}
+              </span>
+              <span className={`shrink-0 text-xs font-medium ${m.color}`}>{m.label}</span>
+              <span className={`shrink-0 ${m.color}`}>
+                <Icon name={m.icon} size={15} className={m.spin ? 'animate-spin' : ''} />
               </span>
             </li>
           )

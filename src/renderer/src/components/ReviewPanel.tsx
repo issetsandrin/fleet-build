@@ -122,34 +122,23 @@ export function ReviewPanel({ run, busy, onOpenDiff, onAction }: Props): JSX.Ele
           <button
             onClick={toggleTasks}
             title={tasksOpen ? 'Minimizar tarefas' : 'Expandir tarefas'}
-            className="flex w-full flex-col gap-1.5 px-3 py-2 text-left hover:bg-slate-100/60 dark:hover:bg-white/5"
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium text-slate-600 hover:bg-slate-100/60 dark:text-slate-300 dark:hover:bg-white/5"
           >
-            <div className="flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300">
-              <Icon
-                name="chevron-right"
-                size={14}
-                className={`shrink-0 transition ${tasksOpen ? 'rotate-90' : ''}`}
-              />
-              <Icon name="review" size={14} className="shrink-0" />
-              <span>Plano</span>
-              <span className="ml-auto text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                {doneTasks} de {totalTasks}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 pl-[26px]">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-all"
-                  style={{ width: `${pctTasks}%` }}
-                />
-              </div>
-              <span className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
-                {pctTasks}%
-              </span>
-            </div>
+            <Icon
+              name="chevron-right"
+              size={14}
+              className={`shrink-0 transition ${tasksOpen ? 'rotate-90' : ''}`}
+            />
+            <Icon name="review" size={14} className="shrink-0" />
+            <span>Tasks</span>
+            <span className="ml-auto shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+              {doneTasks} de {totalTasks}
+              <span className="mx-1 text-slate-300 dark:text-slate-600">·</span>
+              {pctTasks}%
+            </span>
           </button>
           {tasksOpen && (
-            <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+            <div className="min-h-0 flex-1 overflow-y-auto border-t border-slate-200 px-3 pb-3 pt-2 dark:border-white/5">
               <TodoList todos={run.todos} hideSummary />
             </div>
           )}

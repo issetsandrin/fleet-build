@@ -97,15 +97,6 @@ export function SettingsDialog({ onClose, onError, firstRun }: Props): JSX.Eleme
 
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div>
-                <label className={label}>Editor (comando)</label>
-                <input
-                  value={cfg.editorCommand}
-                  onChange={(e) => set({ editorCommand: e.target.value })}
-                  placeholder="code"
-                  className={field}
-                />
-              </div>
-              <div>
                 <label className={label}>Modelo padrão</label>
                 <select
                   value={cfg.defaultModel}

@@ -22,9 +22,9 @@ const MODE_ORDER: PermissionMode[] = ['bypassPermissions', 'plan', 'acceptEdits'
 const MODE_META: Record<PermissionMode, { label: string; cls: string }> = {
   bypassPermissions: {
     label: 'Auto',
-    cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+    cls: 'bg-zinc-500/15 text-zinc-700 dark:bg-white/10 dark:text-zinc-200'
   },
-  plan: { label: 'Plan', cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
+  plan: { label: 'Plan', cls: 'bg-slate-500/12 text-slate-500 dark:text-slate-400' },
   acceptEdits: { label: 'Accept edits', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' }
 }
 
@@ -207,11 +207,6 @@ export function AgentDetail({
         </div>
 
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {run.worktreePath && (
-            <Btn icon="editor" onClick={() => guard(() => window.fleet.openInEditor(run.id))}>
-              Editor
-            </Btn>
-          )}
           {canAct && isActive && (
             <Btn
               icon="stop"
@@ -354,7 +349,7 @@ export function AgentDetail({
                   onPick={(c) => pickCommand(c.name)}
                 />
               )}
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/15 bg-slate-50 px-2.5 py-2 transition focus-within:border-emerald-500/35 dark:bg-[#161617]">
+              <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 transition focus-within:border-slate-400 dark:border-white/10 dark:bg-[#161617] dark:focus-within:border-white/20">
                 <button
                   onClick={cycleMode}
                   title="Shift+Tab para alternar o modo"
@@ -362,7 +357,7 @@ export function AgentDetail({
                 >
                   {MODE_META[mode].label}
                 </button>
-                <span className="font-mono text-emerald-500">❯</span>
+                <span className="font-mono text-slate-400 dark:text-slate-500">❯</span>
                 <input
                   value={msg}
                   onChange={(e) => {
@@ -374,7 +369,7 @@ export function AgentDetail({
                       ? 'Escreva (ou / para comandos) enquanto o agent trabalha…'
                       : 'Mensagem para o agent (ou / para comandos)…'
                   }
-                  className="min-w-0 flex-1 bg-transparent text-sm text-zinc-900 caret-emerald-500 outline-none placeholder:text-zinc-400 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+                  className="min-w-0 flex-1 bg-transparent text-sm text-zinc-900 caret-slate-500 outline-none placeholder:text-zinc-400 dark:text-zinc-100 dark:placeholder:text-zinc-500"
                   onKeyDown={(e) => {
                     if (showCmds) {
                       const n = cmdMatches.length
@@ -405,13 +400,13 @@ export function AgentDetail({
                 <button
                   onClick={sendMsg}
                   disabled={!msg.trim()}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:opacity-40"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-zinc-800 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-zinc-700 disabled:opacity-40 dark:bg-zinc-700 dark:hover:bg-zinc-600"
                 >
                   <Icon name="send" />
                   Enviar
                 </button>
               </div>
-              <div className="mt-1 pl-1 text-[11px] text-slate-400 dark:text-slate-500">
+              <div className="mt-1 h-4 truncate pl-1 text-[11px] leading-4 text-slate-400 dark:text-slate-500">
                 modo <span className="font-medium">{MODE_META[mode].label}</span> · shift+tab
                 alterna · / comandos · enter envia{isActive ? ' · ctrl+c interrompe' : ''}
               </div>
@@ -421,7 +416,11 @@ export function AgentDetail({
 
         {/* REVIEW — 30% (changes + tarefas), estilo Conductor */}
         {run.worktreePath && (
-          <aside className="min-h-0 w-80 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 lg:w-96 xl:w-[28rem] dark:border-white/5 dark:bg-[#161617]">
+          <aside
+            className={`min-h-0 w-96 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 lg:w-[28rem] xl:w-[32rem] dark:border-white/5 dark:bg-[#161617] ${
+              canAct ? 'mb-5' : ''
+            }`}
+          >
             <ReviewPanel
               run={run}
               busy={busy}

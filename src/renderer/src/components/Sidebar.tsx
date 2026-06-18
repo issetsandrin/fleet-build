@@ -30,6 +30,7 @@ export function Sidebar({
 }: Props): JSX.Element {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [menu, setMenu] = useState<{ x: number; y: number; run: AgentRun } | null>(null)
+  const [query, setQuery] = useState('')
 
   useEffect(() => {
     if (!menu) return
@@ -79,8 +80,12 @@ export function Sidebar({
   const isTop = (a: AgentRun): boolean => !a.parentId || !ids.has(a.parentId)
   const childrenOf = (pid: string): AgentRun[] => agents.filter((a) => a.parentId === pid)
 
+  const q = query.trim().toLowerCase()
+  const matchesQuery = (a: AgentRun): boolean =>
+    !q || [a.title, a.repo, a.branch].some((s) => (s ?? '').toLowerCase().includes(q))
+
   const rows: { run: AgentRun; isChild: boolean }[] = []
-  for (const top of agents.filter((a) => isTop(a) && matchesFilter(a))) {
+  for (const top of agents.filter((a) => isTop(a) && matchesFilter(a) && matchesQuery(a))) {
     rows.push({ run: top, isChild: false })
     for (const child of childrenOf(top.id)) rows.push({ run: child, isChild: true })
   }
@@ -114,10 +119,30 @@ export function Sidebar({
           onClick={onNew}
           disabled={!canLaunch}
           title="Nova tarefa"
-          className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-600 text-white transition hover:bg-emerald-500 disabled:opacity-40"
+          className="flex h-6 w-6 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-700 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-200"
         >
-          <Icon name="plus" size={15} />
+          <Icon name="plus" size={16} />
         </button>
+      </div>
+
+      {/* busca — filtra por título, repo ou branch */}
+      <div className="mx-3 mb-1 mt-1 flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 dark:border-white/5 dark:bg-white/5">
+        <Icon name="search" size={13} className="shrink-0 text-slate-400" />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Filtrar tarefas…"
+          className="min-w-0 flex-1 bg-transparent text-xs text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-200 dark:placeholder:text-slate-500"
+        />
+        {query && (
+          <button
+            onClick={() => setQuery('')}
+            title="Limpar"
+            className="shrink-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+          >
+            <Icon name="x" size={12} />
+          </button>
+        )}
       </div>
 
       {/* filtros — segmented control */}

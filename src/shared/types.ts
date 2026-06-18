@@ -134,7 +134,6 @@ export interface AppConfig {
   skillScriptsDir: string // onde estão prepare_worktree.sh / cleanup_worktrees.sh
   defaultModel: string
   maxParallel: number
-  editorCommand: string // ex.: "code", "cursor"
   theme: 'dark' | 'light'
 }
 
@@ -158,7 +157,6 @@ export interface FleetApi {
   cleanup(id: string): Promise<void>
   deleteAgent(id: string): Promise<void>
   dismissSuggestion(id: string): Promise<void>
-  openInEditor(id: string): Promise<void>
   getDiff(id: string): Promise<string>
   getChangedFiles(id: string): Promise<ChangedFile[]>
   openExternal(url: string): Promise<void>

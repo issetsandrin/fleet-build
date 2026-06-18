@@ -1,4 +1,3 @@
-import { spawn } from 'child_process'
 import { randomUUID } from 'crypto'
 import { basename } from 'path'
 import { app } from 'electron'
@@ -324,28 +323,6 @@ class AgentManager {
     return listChangedFiles(run.worktreePath, run.base).catch(() => [])
   }
 
-  /** Abre o worktree no editor; tenta uma lista e reporta erro amigável. */
-  async openInEditor(id: string): Promise<void> {
-    const run = store.get(id)
-    if (!run?.worktreePath) throw new Error('Run sem worktree')
-    const candidates = [
-      getConfig().editorCommand,
-      'code',
-      'cursor',
-      'codium',
-      'code-insiders',
-      'subl',
-      'xdg-open'
-    ].filter((c, i, arr) => c && arr.indexOf(c) === i) as string[]
-
-    for (const cmd of candidates) {
-      if (await trySpawn(cmd, run.worktreePath)) return
-    }
-    throw new Error(
-      `Não foi possível abrir um editor. Tentei: ${candidates.join(', ')}. Ajuste "editorCommand" em ~/.config/verso-fleet/config.json.`
-    )
-  }
-
   async refreshGit(id: string): Promise<void> {
     const run = store.get(id)
     if (!run?.worktreePath) return
@@ -525,31 +502,6 @@ class AgentManager {
       text.match(/(https?:\/\/[^\s)]*\/pull-requests\/\d+)/i)
     if (m) store.patch(id, { prUrl: m[1] })
   }
-}
-
-/** Tenta abrir um comando de editor; resolve true se não falhar de imediato. */
-function trySpawn(cmd: string, path: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    try {
-      const child = spawn(cmd, [path], { detached: true, stdio: 'ignore' })
-      let settled = false
-      child.on('error', () => {
-        if (!settled) {
-          settled = true
-          resolve(false)
-        }
-      })
-      setTimeout(() => {
-        if (!settled) {
-          settled = true
-          child.unref()
-          resolve(true)
-        }
-      }, 500)
-    } catch {
-      resolve(false)
-    }
-  })
 }
 
 export const agentManager = new AgentManager()

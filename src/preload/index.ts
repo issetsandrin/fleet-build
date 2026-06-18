@@ -22,7 +22,6 @@ const api: FleetApi = {
   cleanup: (id: string) => ipcRenderer.invoke('agent:cleanup', id),
   deleteAgent: (id: string) => ipcRenderer.invoke('agent:delete', id),
   dismissSuggestion: (id: string) => ipcRenderer.invoke('agent:dismissSuggestion', id),
-  openInEditor: (id: string) => ipcRenderer.invoke('agent:openEditor', id),
   getDiff: (id: string) => ipcRenderer.invoke('agent:diff', id),
   getChangedFiles: (id: string) => ipcRenderer.invoke('agent:changedFiles', id),
   openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),

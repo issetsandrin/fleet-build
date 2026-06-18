@@ -24,7 +24,6 @@ export function registerIpc(): void {
   ipcMain.handle('agent:cleanup', (_e, id: string) => agentManager.cleanup(id))
   ipcMain.handle('agent:delete', (_e, id: string) => agentManager.deleteAgent(id))
   ipcMain.handle('agent:dismissSuggestion', (_e, id: string) => agentManager.dismissSuggestion(id))
-  ipcMain.handle('agent:openEditor', (_e, id: string) => agentManager.openInEditor(id))
   ipcMain.handle('agent:diff', (_e, id: string) => agentManager.getDiff(id))
   ipcMain.handle('agent:changedFiles', (_e, id: string) => agentManager.getChangedFiles(id))
   ipcMain.handle('agent:removeCard', (_e, id: string) => agentManager.removeCard(id))

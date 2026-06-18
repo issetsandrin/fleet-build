@@ -16,7 +16,6 @@ function defaults(): AppConfig {
     skillScriptsDir: '',
     defaultModel: 'sonnet',
     maxParallel: 3,
-    editorCommand: 'code',
     theme: 'dark' // V2 estilo Conductor: escuro por padrão
   }
 }
