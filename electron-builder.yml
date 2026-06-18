@@ -1,0 +1,29 @@
+appId: br.com.versotech.fleet
+productName: VersoFleet
+directories:
+  buildResources: resources
+  output: release
+files:
+  - out/**/*
+  - package.json
+# Scripts de worktree empacotados (ficam em <resources>/scripts no app instalado).
+extraResources:
+  - from: resources/scripts
+    to: scripts
+# O claude-agent-sdk spawna seu próprio subprocesso a partir do node_modules;
+# precisa ficar fora do asar para ser executável no app empacotado.
+asar: true
+asarUnpack:
+  - "**/node_modules/@anthropic-ai/**"
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Development
+  icon: resources/icon.png
+  maintainer: Versotech <desenvolvimento@versotech.com.br>
+  desktop:
+    Name: VersoFleet
+    Comment: Orquestrador de agents Claude
+appImage:
+  artifactName: ${productName}-${version}.${ext}
