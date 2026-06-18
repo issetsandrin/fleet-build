@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ChangedFile, FileStatus } from '@shared/types'
-import { Icon } from './Icon'
+import { Icon, type IconName } from './Icon'
 
 interface LeafFile {
   file: ChangedFile // mantém o path COMPLETO original
@@ -51,11 +51,11 @@ function collapseChain(node: TreeNode): { label: string; node: TreeNode } {
   return { label, node: cur }
 }
 
-const STATUS_META: Record<FileStatus, { letter: string; cls: string; file: string }> = {
-  added: { letter: 'A', cls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400', file: 'text-emerald-600 dark:text-emerald-400' },
-  modified: { letter: 'M', cls: 'bg-amber-500/15 text-amber-600 dark:text-amber-400', file: 'text-slate-700 dark:text-slate-200' },
-  deleted: { letter: 'D', cls: 'bg-red-500/15 text-red-500 dark:text-red-400', file: 'text-red-500/80 line-through dark:text-red-400/80' },
-  renamed: { letter: 'R', cls: 'bg-sky-500/15 text-sky-600 dark:text-sky-400', file: 'text-slate-700 dark:text-slate-200' }
+const STATUS_META: Record<FileStatus, { icon: IconName; cls: string; file: string }> = {
+  added: { icon: 'plus', cls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400', file: 'text-emerald-600 dark:text-emerald-400' },
+  modified: { icon: 'pencil', cls: 'bg-amber-500/15 text-amber-600 dark:text-amber-400', file: 'text-slate-700 dark:text-slate-200' },
+  deleted: { icon: 'minus', cls: 'bg-red-500/15 text-red-500 dark:text-red-400', file: 'text-red-500/80 line-through dark:text-red-400/80' },
+  renamed: { icon: 'arrow-right', cls: 'bg-sky-500/15 text-sky-600 dark:text-sky-400', file: 'text-slate-700 dark:text-slate-200' }
 }
 
 /**
@@ -68,13 +68,15 @@ function Subtree({
   collapsed,
   toggle,
   onPick,
-  activePath
+  activePath,
+  readPaths
 }: {
   node: TreeNode
   collapsed: Record<string, boolean>
   toggle: (path: string) => void
   onPick: (path: string) => void
   activePath?: string
+  readPaths?: Set<string>
 }): JSX.Element {
   const dirs = [...node.dirs.values()].sort((a, b) => a.name.localeCompare(b.name))
   const files = [...node.files].sort((a, b) => a.name.localeCompare(b.name))
@@ -105,6 +107,7 @@ function Subtree({
                   toggle={toggle}
                   onPick={onPick}
                   activePath={activePath}
+                  readPaths={readPaths}
                 />
               </div>
             )}
@@ -114,6 +117,7 @@ function Subtree({
       {files.map(({ file: f, name }) => {
         const meta = STATUS_META[f.status] ?? STATUS_META.modified
         const active = activePath === f.path
+        const read = readPaths?.has(f.path) ?? false
         return (
           <button
             key={f.path}
@@ -122,14 +126,17 @@ function Subtree({
               active
                 ? 'bg-emerald-500/10 ring-1 ring-inset ring-emerald-500/30'
                 : 'hover:bg-slate-200/50 dark:hover:bg-white/5'
-            }`}
+            } ${read ? 'opacity-50' : ''}`}
           >
             <span
-              className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded text-[11px] font-bold ${meta.cls}`}
+              className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded ${meta.cls}`}
             >
-              {meta.letter}
+              <Icon name={meta.icon} size={12} />
             </span>
             <span className={`min-w-0 flex-1 truncate ${meta.file}`}>{name}</span>
+            {read && (
+              <Icon name="check" size={13} className="shrink-0 text-emerald-500" />
+            )}
             <span className="shrink-0 font-mono text-xs">
               {f.additions > 0 && <span className="text-emerald-500">+{f.additions}</span>}{' '}
               {f.deletions > 0 && <span className="text-red-400">−{f.deletions}</span>}
@@ -144,11 +151,13 @@ function Subtree({
 export function FileTree({
   files,
   onPick,
-  activePath
+  activePath,
+  readPaths
 }: {
   files: ChangedFile[]
   onPick: (path: string) => void
   activePath?: string
+  readPaths?: Set<string>
 }): JSX.Element {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const toggle = (path: string): void => setCollapsed((c) => ({ ...c, [path]: !c[path] }))
@@ -161,6 +170,7 @@ export function FileTree({
         toggle={toggle}
         onPick={onPick}
         activePath={activePath}
+        readPaths={readPaths}
       />
     </div>
   )

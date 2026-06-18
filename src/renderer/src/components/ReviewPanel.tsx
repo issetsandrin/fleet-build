@@ -7,7 +7,7 @@ import { TodoList } from './TodoList'
 interface Props {
   run: AgentRun
   busy: boolean
-  onOpenDiff: () => void
+  onOpenDiff: (path?: string) => void
   onAction: (fn: () => Promise<unknown> | unknown) => void
 }
 
@@ -16,6 +16,28 @@ export function ReviewPanel({ run, busy, onOpenDiff, onAction }: Props): JSX.Ele
   const [files, setFiles] = useState<ChangedFile[]>([])
   const hasTasks = run.todos.length > 0 && run.status !== 'completed'
   const canPR = run.status === 'checkpoint' || run.status === 'paused'
+  // seção de Tarefas recolhível (preferência global persistida)
+  const [tasksOpen, setTasksOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('fleet:tasksCollapsed') !== '1'
+    } catch {
+      return true
+    }
+  })
+  const toggleTasks = (): void => {
+    setTasksOpen((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('fleet:tasksCollapsed', next ? '0' : '1')
+      } catch {
+        /* ignora */
+      }
+      return next
+    })
+  }
+  const doneTasks = run.todos.filter((t) => t.status === 'completed').length
+  const totalTasks = run.todos.length
+  const pctTasks = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0
 
   useEffect(() => {
     if (run.id && typeof window.fleet.getChangedFiles === 'function') {
@@ -85,17 +107,52 @@ export function ReviewPanel({ run, busy, onOpenDiff, onAction }: Props): JSX.Ele
               Nenhuma alteração ainda.
             </p>
           ) : (
-            <FileTree files={files} onPick={() => onOpenDiff()} />
+            <FileTree files={files} onPick={(path) => onOpenDiff(path)} />
           )}
         </div>
       </div>
 
-      {/* TAREFAS — metade de baixo (divide o espaço vertical) */}
+      {/* TAREFAS — metade de baixo; recolhível (divide o espaço vertical quando aberto) */}
       {hasTasks && (
-        <div className="flex min-h-0 flex-1 flex-col border-t border-slate-200 dark:border-white/5">
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
-            <TodoList todos={run.todos} />
-          </div>
+        <div
+          className={`flex min-h-0 flex-col border-t border-slate-200 dark:border-white/5 ${
+            tasksOpen ? 'flex-1' : 'shrink-0'
+          }`}
+        >
+          <button
+            onClick={toggleTasks}
+            title={tasksOpen ? 'Minimizar tarefas' : 'Expandir tarefas'}
+            className="flex w-full flex-col gap-1.5 px-3 py-2 text-left hover:bg-slate-100/60 dark:hover:bg-white/5"
+          >
+            <div className="flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300">
+              <Icon
+                name="chevron-right"
+                size={14}
+                className={`shrink-0 transition ${tasksOpen ? 'rotate-90' : ''}`}
+              />
+              <Icon name="review" size={14} className="shrink-0" />
+              <span>Plano</span>
+              <span className="ml-auto text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                {doneTasks} de {totalTasks}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 pl-[26px]">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                <div
+                  className="h-full rounded-full bg-emerald-500 transition-all"
+                  style={{ width: `${pctTasks}%` }}
+                />
+              </div>
+              <span className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+                {pctTasks}%
+              </span>
+            </div>
+          </button>
+          {tasksOpen && (
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+              <TodoList todos={run.todos} hideSummary />
+            </div>
+          )}
         </div>
       )}
     </div>

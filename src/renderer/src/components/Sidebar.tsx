@@ -104,7 +104,7 @@ export function Sidebar({
   ]
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-r border-slate-200 bg-slate-50 sm:w-96 xl:w-[28rem] dark:border-white/5 dark:bg-[#161617]">
+    <aside className="flex w-96 shrink-0 flex-col border-r border-slate-200 bg-slate-50 sm:w-[28rem] xl:w-[32rem] dark:border-white/5 dark:bg-[#161617]">
       {/* cabeçalho: Workspaces + Nova tarefa */}
       <div className="flex items-center justify-between px-3 pb-1.5 pt-3">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">

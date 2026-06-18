@@ -36,54 +36,104 @@ body {
   background: transparent;
 }
 
-/* Syntax highlighting (highlight.js) — tema escuro para o diff viewer */
+/* Syntax highlighting (highlight.js) — tema claro (GitHub light) por padrão */
 .hljs-comment,
 .hljs-quote {
-  color: #6b7280;
+  color: #6e7781;
   font-style: italic;
 }
 .hljs-keyword,
 .hljs-selector-tag,
 .hljs-literal,
 .hljs-type {
-  color: #c792ea;
+  color: #cf222e;
 }
 .hljs-string,
 .hljs-regexp,
 .hljs-meta-string {
-  color: #c3e88d;
+  color: #0a3069;
 }
 .hljs-number,
 .hljs-symbol,
 .hljs-bullet {
-  color: #f78c6c;
+  color: #953800;
 }
 .hljs-function,
 .hljs-title,
 .hljs-section {
-  color: #82aaff;
+  color: #8250df;
 }
 .hljs-variable,
 .hljs-template-variable,
 .hljs-attr,
 .hljs-attribute {
-  color: #ffcb6b;
+  color: #116329;
 }
 .hljs-tag,
 .hljs-name {
-  color: #f07178;
+  color: #116329;
 }
 .hljs-built_in,
 .hljs-class .hljs-title {
-  color: #ffcb6b;
+  color: #6639ba;
 }
 .hljs-meta {
-  color: #89ddff;
+  color: #0550ae;
 }
 .hljs-deletion {
-  color: #f07178;
+  color: #82071e;
 }
 .hljs-addition {
+  color: #116329;
+}
+
+/* Syntax highlighting — tema escuro (Material Palenight) */
+.dark .hljs-comment,
+.dark .hljs-quote {
+  color: #6b7280;
+}
+.dark .hljs-keyword,
+.dark .hljs-selector-tag,
+.dark .hljs-literal,
+.dark .hljs-type {
+  color: #c792ea;
+}
+.dark .hljs-string,
+.dark .hljs-regexp,
+.dark .hljs-meta-string {
+  color: #c3e88d;
+}
+.dark .hljs-number,
+.dark .hljs-symbol,
+.dark .hljs-bullet {
+  color: #f78c6c;
+}
+.dark .hljs-function,
+.dark .hljs-title,
+.dark .hljs-section {
+  color: #82aaff;
+}
+.dark .hljs-variable,
+.dark .hljs-template-variable,
+.dark .hljs-attr,
+.dark .hljs-attribute {
+  color: #ffcb6b;
+}
+.dark .hljs-tag,
+.dark .hljs-name {
+  color: #f07178;
+}
+.dark .hljs-built_in,
+.dark .hljs-class .hljs-title {
+  color: #ffcb6b;
+}
+.dark .hljs-meta {
+  color: #89ddff;
+}
+.dark .hljs-deletion {
+  color: #f07178;
+}
+.dark .hljs-addition {
   color: #c3e88d;
 }
 

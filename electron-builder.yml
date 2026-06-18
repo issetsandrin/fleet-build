@@ -6,6 +6,13 @@ directories:
 files:
   - out/**/*
   - package.json
+  # O SDK traz binários do claude por plataforma/libc. Cada build (Linux no Linux,
+  # macOS no macOS) instala só os binários da sua plataforma, então NÃO excluímos
+  # darwin/linux aqui — senão o build de Mac sairia sem o binário do claude.
+  # O musl (Alpine, ~235 MB) nunca é usado pelos nossos alvos (glibc / macOS): cortamos.
+  - "!**/node_modules/@anthropic-ai/claude-agent-sdk-*-musl/**"
+  # nunca empacotamos Windows
+  - "!**/node_modules/@anthropic-ai/claude-agent-sdk-win32*/**"
 # Scripts de worktree empacotados (ficam em <resources>/scripts no app instalado).
 extraResources:
   - from: resources/scripts
@@ -27,3 +34,17 @@ linux:
     Comment: Orquestrador de agents Claude
 appImage:
   artifactName: ${productName}-${version}.${ext}
+mac:
+  # universal = roda nativo em Apple Silicon (arm64) e Intel (x64) no mesmo .app
+  target:
+    - target: dmg
+      arch: universal
+    - target: zip
+      arch: universal
+  category: public.app-category.developer-tools
+  icon: resources/icon.png
+  # sem conta Apple Developer: assinatura ad-hoc (suficiente p/ rodar localmente;
+  # compilado na própria máquina não pega quarentena do Gatekeeper)
+  identity: null
+dmg:
+  artifactName: ${productName}-${version}-${arch}.${ext}

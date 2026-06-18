@@ -21,7 +21,7 @@ export default function App(): JSX.Element {
   const [newRunPrefill, setNewRunPrefill] = useState<{ repo?: string; context?: string } | undefined>(
     undefined
   )
-  const [diffRun, setDiffRun] = useState<AgentRun | null>(null)
+  const [diffTarget, setDiffTarget] = useState<{ run: AgentRun; path?: string } | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [firstRun, setFirstRun] = useState(false)
   const [auth, setAuth] = useState<AuthStatus | null>(null)
@@ -96,7 +96,7 @@ export default function App(): JSX.Element {
         {selected ? (
           <AgentDetail
             run={selected}
-            onDiff={setDiffRun}
+            onDiff={(run, path) => setDiffTarget({ run, path })}
             onError={setToast}
             draft={drafts[selected.id] ?? ''}
             onDraftChange={(value) => setDrafts((d) => ({ ...d, [selected.id]: value }))}
@@ -131,7 +131,13 @@ export default function App(): JSX.Element {
           onError={setToast}
         />
       )}
-      {diffRun && <DiffModal run={diffRun} onClose={() => setDiffRun(null)} />}
+      {diffTarget && (
+        <DiffModal
+          run={diffTarget.run}
+          initialPath={diffTarget.path}
+          onClose={() => setDiffTarget(null)}
+        />
+      )}
       {showSettings && (
         <SettingsDialog
           firstRun={firstRun}

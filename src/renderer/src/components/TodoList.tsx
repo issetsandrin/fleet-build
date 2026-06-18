@@ -10,7 +10,13 @@ const META: Record<
   pending: { icon: 'circle', color: 'text-slate-400 dark:text-slate-600', label: 'A fazer' }
 }
 
-export function TodoList({ todos }: { todos: TodoItem[] }): JSX.Element | null {
+export function TodoList({
+  todos,
+  hideSummary = false
+}: {
+  todos: TodoItem[]
+  hideSummary?: boolean
+}): JSX.Element | null {
   if (!todos.length) return null
   const done = todos.filter((t) => t.status === 'completed').length
   const total = todos.length
@@ -19,19 +25,23 @@ export function TodoList({ todos }: { todos: TodoItem[] }): JSX.Element | null {
 
   return (
     <div>
-      {/* resumo do progresso */}
-      <div className="mb-1.5 flex items-baseline justify-between">
-        <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Plano</span>
-        <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-          {done} de {total} concluída{total === 1 ? '' : 's'}
-        </span>
-      </div>
-      <div className="mb-1 flex items-center gap-2">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-          <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
-        </div>
-        <span className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500">{pct}%</span>
-      </div>
+      {/* resumo do progresso (omitido quando o cabeçalho da seção já o mostra) */}
+      {!hideSummary && (
+        <>
+          <div className="mb-1.5 flex items-baseline justify-between">
+            <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Plano</span>
+            <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+              {done} de {total} concluída{total === 1 ? '' : 's'}
+            </span>
+          </div>
+          <div className="mb-1 flex items-center gap-2">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+              <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+            </div>
+            <span className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500">{pct}%</span>
+          </div>
+        </>
+      )}
 
       {/* destaque do que está sendo feito agora */}
       {current && (

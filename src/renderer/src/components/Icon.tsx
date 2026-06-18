@@ -22,9 +22,15 @@ export type IconName =
   | 'chevron-right'
   | 'gear'
   | 'folder'
+  | 'pencil'
+  | 'minus'
+  | 'arrow-right'
 
 const PATHS: Record<IconName, JSX.Element> = {
   plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  pencil: <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />,
+  'arrow-right': <path d="M5 12h14M13 6l6 6-6 6" />,
   stop: <rect x="6" y="6" width="12" height="12" rx="1.5" />,
   send: <path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z" />,
   pr: (

@@ -10,7 +10,7 @@ import { Terminal } from './Terminal'
 
 interface Props {
   run: AgentRun
-  onDiff: (run: AgentRun) => void
+  onDiff: (run: AgentRun, initialPath?: string) => void
   onError: (msg: string) => void
   onAddSubAgent: (run: AgentRun, prefill?: { repo?: string; context?: string }) => void
   draft: string
@@ -421,8 +421,13 @@ export function AgentDetail({
 
         {/* REVIEW — 30% (changes + tarefas), estilo Conductor */}
         {run.worktreePath && (
-          <aside className="min-h-0 w-72 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 lg:w-80 xl:w-96 dark:border-white/5 dark:bg-[#161617]">
-            <ReviewPanel run={run} busy={busy} onOpenDiff={() => onDiff(run)} onAction={guard} />
+          <aside className="min-h-0 w-80 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 lg:w-96 xl:w-[28rem] dark:border-white/5 dark:bg-[#161617]">
+            <ReviewPanel
+              run={run}
+              busy={busy}
+              onOpenDiff={(path) => onDiff(run, path)}
+              onAction={guard}
+            />
           </aside>
         )}
       </div>
