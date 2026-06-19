@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { AgentRun, PermissionMode } from '@shared/types'
 import { CommandMenu } from './CommandMenu'
 import { Icon, type IconName } from './Icon'
@@ -22,10 +22,16 @@ const MODE_ORDER: PermissionMode[] = ['bypassPermissions', 'plan', 'acceptEdits'
 const MODE_META: Record<PermissionMode, { label: string; cls: string }> = {
   bypassPermissions: {
     label: 'Auto',
-    cls: 'bg-zinc-500/15 text-zinc-700 dark:bg-white/10 dark:text-zinc-200'
+    cls: 'bg-emerald-500/20 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
   },
-  plan: { label: 'Plan', cls: 'bg-slate-500/12 text-slate-500 dark:text-slate-400' },
-  acceptEdits: { label: 'Accept edits', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' }
+  plan: {
+    label: 'Plan',
+    cls: 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400'
+  },
+  acceptEdits: {
+    label: 'Edit',
+    cls: 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+  }
 }
 
 function Btn({
@@ -71,6 +77,9 @@ export function AgentDetail({
   // rascunho por-tarefa: vem do App (não vaza entre agents)
   const msg = draft
   const setMsg = onDraftChange
+  // janela de "desfazer envio": 1º Ctrl+C (≤3s) devolve o texto enviado ao campo;
+  // 2º Ctrl+C (logo após) cancela por completo. Ref sobrevive a re-renders.
+  const undoRef = useRef<{ text: string; sentTs: number; restoredTs: number } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [view, setView] = useState<'terminal' | 'report'>('terminal')
@@ -97,6 +106,7 @@ export function AgentDetail({
     if (!msg.trim()) return
     const text = msg.trim()
     setMsg('')
+    undoRef.current = { text, sentTs: Date.now(), restoredTs: 0 }
     guard(() => window.fleet.send(run.id, text))
   }
 
@@ -115,15 +125,18 @@ export function AgentDetail({
     setCmdIndex(0)
   }
 
-  const canAct = !run.external
+  const canAct = !run.external && !run.archived
   const mode = run.permissionMode || 'bypassPermissions'
   const cycleMode = (): void => {
     const next = MODE_ORDER[(MODE_ORDER.indexOf(mode) + 1) % MODE_ORDER.length]
     void window.fleet.setMode(run.id, next)
   }
 
-  // reseta a confirmação de exclusão ao trocar de agent
-  useEffect(() => setConfirmDelete(false), [run.id])
+  // reseta a confirmação de exclusão e a janela de desfazer ao trocar de agent
+  useEffect(() => {
+    setConfirmDelete(false)
+    undoRef.current = null
+  }, [run.id])
 
   // Shift+Tab cicla o modo (igual ao Claude no terminal).
   useEffect(() => {
@@ -142,19 +155,39 @@ export function AgentDetail({
   const g = run.git
   const isActive = run.status === 'running' || run.status === 'starting'
 
-  // Ctrl+C interrompe o agent — mas só quando não há texto selecionado nem foco
-  // em campo de texto (preserva o copiar normal).
+  // Ctrl+C: 1º (≤3s do envio) devolve a mensagem enviada ao campo e interrompe;
+  // 2º (logo após) cancela por completo (descarta o texto). Sem envio recente,
+  // interrompe o agent como antes — preservando o copiar quando há seleção.
   useEffect(() => {
     if (!canAct) return
     const onKey = (e: KeyboardEvent): void => {
-      if (e.ctrlKey && (e.key === 'c' || e.key === 'C')) {
-        const sel = window.getSelection()?.toString()
-        const el = document.activeElement
-        const inField = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')
-        if (!sel && !inField && (run.status === 'running' || run.status === 'starting')) {
-          e.preventDefault()
-          guard(() => window.fleet.stop(run.id))
-        }
+      if (!(e.ctrlKey && (e.key === 'c' || e.key === 'C'))) return
+      const sel = window.getSelection()?.toString()
+      if (sel) return // há texto selecionado → preserva o copiar nativo
+      const u = undoRef.current
+      const now = Date.now()
+      if (u && u.restoredTs && now - u.restoredTs <= 4000) {
+        // 2º Ctrl+C: cancela por completo
+        e.preventDefault()
+        setMsg('')
+        undoRef.current = null
+        guard(() => window.fleet.stop(run.id))
+        return
+      }
+      if (u && !u.restoredTs && now - u.sentTs <= 3000) {
+        // 1º Ctrl+C: devolve o texto enviado ao campo
+        e.preventDefault()
+        setMsg(u.text)
+        undoRef.current = { ...u, restoredTs: now }
+        guard(() => window.fleet.stop(run.id))
+        return
+      }
+      // padrão: interrompe o agent quando rodando e fora de campo de texto
+      const el = document.activeElement
+      const inField = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')
+      if (!inField && (run.status === 'running' || run.status === 'starting')) {
+        e.preventDefault()
+        guard(() => window.fleet.stop(run.id))
       }
     }
     window.addEventListener('keydown', onKey)
@@ -168,7 +201,10 @@ export function AgentDetail({
   }, [run.id, isActive, run.report])
 
   return (
-    <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-white dark:bg-[#1b1b1d]">
+    <section
+      key={run.id}
+      className="animate-panel-in flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-white dark:bg-[#1b1b1d]"
+    >
       {/* cabeçalho — breadcrumb + métricas + ações */}
       <header className="shrink-0 border-b border-slate-200 px-4 py-2.5 dark:border-white/5">
         <div className="flex items-center gap-2">
@@ -207,37 +243,68 @@ export function AgentDetail({
         </div>
 
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {canAct && isActive && (
-            <Btn
-              icon="stop"
-              tone="danger"
-              disabled={busy}
-              onClick={() => guard(() => window.fleet.stop(run.id))}
-            >
-              Parar
-            </Btn>
-          )}
-          {canAct && run.status !== 'completed' && (
-            <Btn icon="check" onClick={() => guard(() => window.fleet.complete(run.id))}>
-              Concluir
-            </Btn>
-          )}
-          {canAct && !run.parentId && (
-            <Btn icon="plus" onClick={() => onAddSubAgent(run)}>
-              Sub-agent
-            </Btn>
-          )}
-          {canAct &&
-            (confirmDelete ? (
-              <Btn icon="trash" tone="danger" onClick={() => guard(() => window.fleet.deleteAgent(run.id))}>
-                Confirmar exclusão?
+          {run.archived ? (
+            <>
+              <Btn
+                icon="history"
+                tone="primary"
+                disabled={busy}
+                onClick={() => guard(() => window.fleet.restoreAgent(run.id))}
+              >
+                Restaurar
               </Btn>
-            ) : (
-              <Btn icon="trash" onClick={() => setConfirmDelete(true)}>
-                Excluir
-              </Btn>
-            ))}
+              {confirmDelete ? (
+                <Btn
+                  icon="trash"
+                  tone="danger"
+                  disabled={busy}
+                  onClick={() => guard(() => window.fleet.deleteAgent(run.id))}
+                >
+                  Confirmar exclusão?
+                </Btn>
+              ) : (
+                <Btn icon="trash" onClick={() => setConfirmDelete(true)}>
+                  Excluir definitivamente
+                </Btn>
+              )}
+            </>
+          ) : (
+            <>
+              {canAct && isActive && (
+                <Btn
+                  icon="stop"
+                  tone="danger"
+                  disabled={busy}
+                  onClick={() => guard(() => window.fleet.stop(run.id))}
+                >
+                  Parar
+                </Btn>
+              )}
+              {canAct && run.status !== 'completed' && (
+                <Btn icon="check" onClick={() => guard(() => window.fleet.complete(run.id))}>
+                  Concluir
+                </Btn>
+              )}
+              {canAct && !run.parentId && (
+                <Btn icon="plus" onClick={() => onAddSubAgent(run)}>
+                  Sub-agent
+                </Btn>
+              )}
+              {canAct && (
+                <Btn icon="archive" onClick={() => guard(() => window.fleet.archiveAgent(run.id))}>
+                  Arquivar
+                </Btn>
+              )}
+            </>
+          )}
         </div>
+
+        {run.archived && (
+          <div className="mt-2 flex items-center gap-2 rounded-md border border-slate-300/60 bg-slate-100/70 px-3 py-1.5 text-xs text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
+            <Icon name="history" size={13} className="shrink-0" />
+            Tarefa no histórico (somente leitura) — restaure para continuar.
+          </div>
+        )}
 
         {run.error && (
           <div className="mt-2 rounded-md bg-red-500/10 px-3 py-1.5 text-xs text-red-600 dark:text-red-300">
@@ -296,10 +363,10 @@ export function AgentDetail({
         )}
       </header>
 
-      {/* corpo: split Prompt 70% (terminal + input) | Tarefas 30% */}
-      <div className="flex min-h-0 flex-1 gap-4 p-4">
-        {/* PROMPT — 70% */}
-        <div className="flex min-h-0 min-w-0 flex-[7] flex-col gap-2">
+      {/* corpo: Prompt (terminal + input) | Review (oculto em telas estreitas) */}
+      <div className="flex min-h-0 flex-1 gap-3 p-3 lg:gap-4 lg:p-4">
+        {/* PROMPT — ocupa o espaço restante e tem prioridade */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
           {run.report && (
             <div className="flex items-center gap-1">
               <button
@@ -324,16 +391,18 @@ export function AgentDetail({
               </button>
             </div>
           )}
-          {view === 'report' && run.report ? (
-            <Report markdown={run.report} />
-          ) : (
-            <Terminal
-              activity={run.activity}
-              status={run.status}
-              streaming={run.streaming}
-              currentActivity={run.currentActivity}
-            />
-          )}
+          <div key={view} className="animate-tab-in flex min-h-0 flex-1 flex-col">
+            {view === 'report' && run.report ? (
+              <Report markdown={run.report} />
+            ) : (
+              <Terminal
+                activity={run.activity}
+                status={run.status}
+                streaming={run.streaming}
+                currentActivity={run.currentActivity}
+              />
+            )}
+          </div>
           {canAct && run.pendingQuestion && (
             <QuestionCard
               pending={run.pendingQuestion}
@@ -357,7 +426,7 @@ export function AgentDetail({
                 >
                   {MODE_META[mode].label}
                 </button>
-                <span className="font-mono text-slate-400 dark:text-slate-500">❯</span>
+                <span className="hidden font-mono text-slate-400 sm:inline dark:text-slate-500">❯</span>
                 <input
                   value={msg}
                   onChange={(e) => {
@@ -400,10 +469,10 @@ export function AgentDetail({
                 <button
                   onClick={sendMsg}
                   disabled={!msg.trim()}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-zinc-800 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-zinc-700 disabled:opacity-40 dark:bg-zinc-700 dark:hover:bg-zinc-600"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:opacity-40"
                 >
                   <Icon name="send" />
-                  Enviar
+                  <span className="hidden sm:inline">Enviar</span>
                 </button>
               </div>
               <div className="mt-1 h-4 truncate pl-1 text-[11px] leading-4 text-slate-400 dark:text-slate-500">
@@ -414,10 +483,10 @@ export function AgentDetail({
           )}
         </div>
 
-        {/* REVIEW — 30% (changes + tarefas), estilo Conductor */}
+        {/* REVIEW — changes + tarefas (oculto em telas estreitas p/ priorizar o prompt) */}
         {run.worktreePath && (
           <aside
-            className={`min-h-0 w-96 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 lg:w-[28rem] xl:w-[32rem] dark:border-white/5 dark:bg-[#161617] ${
+            className={`hidden min-h-0 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 lg:block lg:w-80 xl:w-96 2xl:w-[28rem] dark:border-white/5 dark:bg-[#161617] ${
               canAct ? 'mb-5' : ''
             }`}
           >

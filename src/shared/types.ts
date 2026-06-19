@@ -95,6 +95,10 @@ export interface AgentRun {
   startedAt: number
   updatedAt: number
   error?: string
+  // Histórico: tarefa encerrada e movida para o histórico (dados preservados,
+  // some das listas ativas). Restaurável. O worktree é mantido intacto.
+  archived?: boolean
+  archivedAt?: number
 }
 
 export interface NewRunInput {
@@ -152,6 +156,8 @@ export interface FleetApi {
   send(id: string, message: string): Promise<void>
   resumeAgent(id: string): Promise<void>
   complete(id: string): Promise<void>
+  archiveAgent(id: string): Promise<void>
+  restoreAgent(id: string): Promise<void>
   setMode(id: string, mode: PermissionMode): Promise<void>
   openPR(id: string): Promise<void>
   cleanup(id: string): Promise<void>

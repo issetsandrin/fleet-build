@@ -2,6 +2,99 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ─── Fontes do Bitbucket / Atlassian Design System ───────────────────────────
+   Variable fonts oficiais (Atlassian Sans 100–900, Atlassian Mono 100–800),
+   empacotadas localmente para não depender de CDN/instalação no sistema.
+   Subsets latin + latin-ext cobrem todo o português (acentos em U+0000–00FF). */
+
+/* Atlassian Sans — normal */
+@font-face {
+  font-family: 'Atlassian Sans';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(./assets/fonts/AtlassianSans-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+21E7, U+21A9, U+21E5, U+21EA,
+    U+2212, U+2215, U+2303, U+2318, U+2325, U+232B, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Atlassian Sans';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(./assets/fonts/AtlassianSans-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Atlassian Sans — italic */
+@font-face {
+  font-family: 'Atlassian Sans';
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(./assets/fonts/AtlassianSansItalic-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+21E7, U+21A9, U+21E5, U+21EA,
+    U+2212, U+2215, U+2303, U+2318, U+2325, U+232B, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Atlassian Sans';
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(./assets/fonts/AtlassianSansItalic-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Atlassian Mono — normal */
+@font-face {
+  font-family: 'Atlassian Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url(./assets/fonts/AtlassianMono-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+21E7, U+21A9, U+21E5, U+21EA,
+    U+2212, U+2215, U+2303, U+2318, U+2325, U+232B, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Atlassian Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url(./assets/fonts/AtlassianMono-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Atlassian Mono — italic */
+@font-face {
+  font-family: 'Atlassian Mono';
+  font-style: italic;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url(./assets/fonts/AtlassianMonoItalic-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+21E7, U+21A9, U+21E5, U+21EA,
+    U+2212, U+2215, U+2303, U+2318, U+2325, U+232B, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Atlassian Mono';
+  font-style: italic;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url(./assets/fonts/AtlassianMonoItalic-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
   color-scheme: dark light;
 }
@@ -15,11 +108,11 @@ body,
 
 body {
   /* Stack tipográfico do Bitbucket / Atlassian Design System.
-     "Atlassian Sans"/"Charlie Text" são usadas se instaladas no sistema;
-     senão recai no stack de sistema da Atlassian. */
+     "Atlassian Sans" é empacotada no app (vide @font-face acima); o restante
+     é fallback de sistema enquanto a fonte carrega (font-display: swap). */
   font-family:
-    'Atlassian Sans', 'Charlie Text', -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    Roboto, Oxygen, Ubuntu, 'Helvetica Neue', sans-serif;
+    'Atlassian Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu,
+    'Helvetica Neue', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -148,4 +241,109 @@ body {
 }
 .animate-pulse-soft {
   animation: pulse-ring 1.6s ease-in-out infinite;
+}
+
+/* Animações de abertura — conteúdo de abas, overlays e modais */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+/* Linha nova do terminal: surge com fade + leve subida (transform não reflui o
+   layout, então não briga com o auto-scroll). */
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+/* Painel de detalhe ao trocar de tarefa: fade + leve deslize lateral. */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+/* Curva de suavização padrão do app (easeOutQuint — desacelera bem no fim). */
+.animate-fade-in {
+  animation: fade-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-tab-in {
+  animation: tab-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-dialog-in {
+  animation: dialog-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-line-in {
+  animation: line-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-panel-in {
+  animation: panel-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Collapse animado (expandir/recolher) via grid-template-rows: 0fr↔1fr.
+   Anima a altura sem conhecê-la de antemão e funciona em layouts flex. */
+.collapsible {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.collapsible[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+/* o filho direto precisa cortar o transbordo para a row colapsar até zero */
+.collapsible > .collapsible-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+/* transição suave do espaço flex que a seção ocupa (split Changes/Tarefas) */
+.flex-grow-anim {
+  transition: flex-grow 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Respeita quem prefere menos movimento: corta o deslocamento, mantém um fade
+   curto para não ficar seco demais. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-tab-in,
+  .animate-dialog-in,
+  .animate-line-in,
+  .animate-panel-in {
+    animation: fade-in 0.14s ease-out both;
+  }
+  .collapsible,
+  .flex-grow-anim {
+    transition-duration: 0.01ms;
+  }
 }

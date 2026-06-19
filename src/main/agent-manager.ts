@@ -259,6 +259,37 @@ class AgentManager {
     await this.refreshGit(id)
   }
 
+  /**
+   * Encerra a tarefa e a move para o Histórico: para a sessão viva, mas PRESERVA
+   * todos os dados (atividade, plano, prompt, git stats, relatório) e mantém o
+   * worktree intacto — para que a restauração seja imediata. Cascateia para os
+   * sub-agents vinculados.
+   */
+  async archiveAgent(id: string): Promise<void> {
+    for (const child of store.list().filter((r) => r.parentId === id && !r.archived)) {
+      await this.archiveAgent(child.id)
+    }
+    const session = this.sessions.get(id)
+    if (session) await session.stop()
+    this.sessions.delete(id)
+    store.patch(id, {
+      archived: true,
+      archivedAt: Date.now(),
+      streaming: undefined,
+      pendingQuestion: undefined
+    })
+  }
+
+  /** Restaura uma tarefa do Histórico de volta às listas ativas (status preservado). */
+  restoreAgent(id: string): void {
+    const run = store.get(id)
+    if (!run) return
+    for (const child of store.list().filter((r) => r.parentId === id && r.archived)) {
+      this.restoreAgent(child.id)
+    }
+    store.patch(id, { archived: false, archivedAt: undefined })
+  }
+
   /** Reabre um agent concluído para continuar (retoma via follow-up/send). */
   resumeAgent(id: string): void {
     const run = store.get(id)

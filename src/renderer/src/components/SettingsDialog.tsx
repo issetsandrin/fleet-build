@@ -40,12 +40,15 @@ export function SettingsDialog({ onClose, onError, firstRun }: Props): JSX.Eleme
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6"
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6"
       onClick={firstRun ? undefined : onClose}
     >
       <div
-        className="w-full max-w-lg rounded-xl border border-slate-300 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+        className="animate-dialog-in w-full max-w-lg rounded-xl border border-slate-300 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
         onClick={(e) => e.stopPropagation()}
+        // Isola o teclado dos atalhos globais (Shift+Tab / Ctrl+C) registrados no
+        // window pelo AgentDetail, que segue montado por baixo do modal.
+        onKeyDown={(e) => e.stopPropagation()}
       >
         {firstRun && (
           <div className="mb-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">

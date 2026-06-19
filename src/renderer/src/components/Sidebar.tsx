@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { AgentRun } from '@shared/types'
 import { AgentListItem } from './AgentListItem'
+import { Collapse } from './Collapse'
 import { Icon, type IconName } from './Icon'
 
-type Filter = 'active' | 'checkpoint' | 'done'
+type Filter = 'active' | 'checkpoint' | 'done' | 'history'
 
 interface Props {
   agents: AgentRun[]
@@ -30,7 +31,6 @@ export function Sidebar({
 }: Props): JSX.Element {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [menu, setMenu] = useState<{ x: number; y: number; run: AgentRun } | null>(null)
-  const [query, setQuery] = useState('')
 
   useEffect(() => {
     if (!menu) return
@@ -58,15 +58,20 @@ export function Sidebar({
     return () => clearInterval(t)
   }, [hasActive])
   const counts = {
-    active: agents.filter((a) => a.status === 'running' || a.status === 'starting').length,
+    // arquivadas não entram nas contagens das listas ativas
+    active: agents.filter((a) => !a.archived && (a.status === 'running' || a.status === 'starting'))
+      .length,
     checkpoint: agents.filter(
-      (a) => a.status === 'checkpoint' || a.status === 'paused' || a.status === 'error'
+      (a) => !a.archived && (a.status === 'checkpoint' || a.status === 'paused' || a.status === 'error')
     ).length,
-    done: agents.filter((a) => a.status === 'completed').length
+    done: agents.filter((a) => !a.archived && a.status === 'completed').length,
+    history: agents.filter((a) => a.archived && !a.external).length
   }
 
   const matchesFilter = (a: AgentRun): boolean => {
     if (a.external) return false
+    if (filter === 'history') return !!a.archived
+    if (a.archived) return false // arquivadas só aparecem no Histórico
     if (filter === 'active') return a.status === 'running' || a.status === 'starting'
     if (filter === 'checkpoint')
       return a.status === 'checkpoint' || a.status === 'paused' || a.status === 'error'
@@ -78,14 +83,11 @@ export function Sidebar({
   // e logo abaixo de cada um seus sub-agents (independente do status deles).
   const ids = new Set(agents.map((a) => a.id))
   const isTop = (a: AgentRun): boolean => !a.parentId || !ids.has(a.parentId)
-  const childrenOf = (pid: string): AgentRun[] => agents.filter((a) => a.parentId === pid)
-
-  const q = query.trim().toLowerCase()
-  const matchesQuery = (a: AgentRun): boolean =>
-    !q || [a.title, a.repo, a.branch].some((s) => (s ?? '').toLowerCase().includes(q))
+  const childrenOf = (pid: string): AgentRun[] =>
+    agents.filter((a) => a.parentId === pid && (filter === 'history' ? a.archived : !a.archived))
 
   const rows: { run: AgentRun; isChild: boolean }[] = []
-  for (const top of agents.filter((a) => isTop(a) && matchesFilter(a) && matchesQuery(a))) {
+  for (const top of agents.filter((a) => isTop(a) && matchesFilter(a))) {
     rows.push({ run: top, isChild: false })
     for (const child of childrenOf(top.id)) rows.push({ run: child, isChild: true })
   }
@@ -102,6 +104,7 @@ export function Sidebar({
     g.rows.push(row)
   }
 
+  // Histórico fica separado (rodapé), não no segmented control de status.
   const filters: { key: Filter; label: string; icon: IconName; count: number }[] = [
     { key: 'active', label: 'Rodando', icon: 'play', count: counts.active },
     { key: 'checkpoint', label: 'Revisar', icon: 'review', count: counts.checkpoint },
@@ -109,7 +112,7 @@ export function Sidebar({
   ]
 
   return (
-    <aside className="flex w-96 shrink-0 flex-col border-r border-slate-200 bg-slate-50 sm:w-[28rem] xl:w-[32rem] dark:border-white/5 dark:bg-[#161617]">
+    <aside className="flex w-56 shrink-0 flex-col border-r border-slate-200 bg-slate-50 sm:w-64 lg:w-72 xl:w-80 2xl:w-96 dark:border-white/5 dark:bg-[#161617]">
       {/* cabeçalho: Workspaces + Nova tarefa */}
       <div className="flex items-center justify-between px-3 pb-1.5 pt-3">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
@@ -125,40 +128,21 @@ export function Sidebar({
         </button>
       </div>
 
-      {/* busca — filtra por título, repo ou branch */}
-      <div className="mx-3 mb-1 mt-1 flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 dark:border-white/5 dark:bg-white/5">
-        <Icon name="search" size={13} className="shrink-0 text-slate-400" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filtrar tarefas…"
-          className="min-w-0 flex-1 bg-transparent text-xs text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-200 dark:placeholder:text-slate-500"
-        />
-        {query && (
-          <button
-            onClick={() => setQuery('')}
-            title="Limpar"
-            className="shrink-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-          >
-            <Icon name="x" size={12} />
-          </button>
-        )}
-      </div>
-
-      {/* filtros — segmented control */}
+      {/* filtros — segmented control (label recolhe em telas estreitas) */}
       <div className="mx-3 mb-2 mt-1 flex gap-0.5 rounded-lg bg-slate-200/70 p-0.5 dark:bg-white/5">
         {filters.map((f) => (
           <button
             key={f.key}
             onClick={() => setFilter(f.key)}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition ${
+            title={f.label}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-1.5 py-1.5 text-xs font-medium transition ${
               filter === f.key
                 ? 'bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-slate-100'
                 : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
-            <Icon name={f.icon} size={14} />
-            <span>{f.label}</span>
+            <Icon name={f.icon} size={14} className="shrink-0" />
+            <span className="hidden truncate xl:inline">{f.label}</span>
             {f.count > 0 && <span className="tabular-nums opacity-70">{f.count}</span>}
           </button>
         ))}
@@ -167,9 +151,10 @@ export function Sidebar({
       {/* lista agrupada por repositório */}
       <div className="flex-1 overflow-y-auto px-2 pb-3">
         {groups.length === 0 ? (
-          <p className="px-3 py-8 text-center text-xs text-slate-400 dark:text-slate-600">
-            Nenhum agent aqui.
-          </p>
+          <div className="flex flex-col items-center gap-2 px-3 py-10 text-center text-xs text-slate-400 dark:text-slate-600">
+            <Icon name={filter === 'history' ? 'history' : 'circle'} size={22} className="opacity-50" />
+            {filter === 'history' ? 'Nenhuma tarefa no histórico.' : 'Nenhum agent aqui.'}
+          </div>
         ) : (
           groups.map((g) => {
             const isOpen = !collapsed[g.repo]
@@ -179,13 +164,17 @@ export function Sidebar({
                   onClick={() => setCollapsed((c) => ({ ...c, [g.repo]: isOpen }))}
                   className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-medium text-slate-500 hover:bg-slate-200/50 dark:text-slate-400 dark:hover:bg-white/5"
                 >
-                  <Icon name={isOpen ? 'chevron-right' : 'chevron-right'} size={12} className={isOpen ? 'rotate-90 transition' : 'transition'} />
+                  <Icon
+                    name="chevron-right"
+                    size={12}
+                    className={`transition-transform duration-300 ${isOpen ? 'rotate-90' : ''}`}
+                  />
                   <span className="font-mono text-slate-700 dark:text-slate-200">{g.repo}</span>
                   <span className="ml-auto rounded-full bg-slate-200/80 px-1.5 text-[10px] tabular-nums text-slate-500 dark:bg-white/10 dark:text-slate-400">
                     {g.rows.filter((r) => !r.isChild).length}
                   </span>
                 </button>
-                {isOpen && (
+                <Collapse open={isOpen}>
                   <div className="mt-0.5 space-y-0.5">
                     {g.rows.map(({ run, isChild }) => (
                       <AgentListItem
@@ -194,7 +183,6 @@ export function Sidebar({
                         isChild={isChild}
                         selected={run.id === selectedId}
                         onClick={() => onSelect(run.id)}
-                        onDelete={onDelete}
                         onContextMenu={(e, r) =>
                           setMenu({
                             x: Math.min(e.clientX, window.innerWidth - 220),
@@ -205,11 +193,32 @@ export function Sidebar({
                       />
                     ))}
                   </div>
-                )}
+                </Collapse>
               </div>
             )
           })
         )}
+      </div>
+
+      {/* rodapé: acesso ao Histórico (separado dos filtros de status) */}
+      <div className="shrink-0 border-t border-slate-200 px-2 py-2 dark:border-white/5">
+        <button
+          onClick={() => setFilter(filter === 'history' ? 'active' : 'history')}
+          title="Tarefas arquivadas"
+          className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium transition ${
+            filter === 'history'
+              ? 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+              : 'text-slate-500 hover:bg-slate-200/60 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-200'
+          }`}
+        >
+          <Icon name="history" size={15} className="shrink-0" />
+          <span>Histórico</span>
+          {counts.history > 0 && (
+            <span className="ml-auto rounded-full bg-slate-200/80 px-1.5 text-[10px] tabular-nums text-slate-500 dark:bg-white/10 dark:text-slate-400">
+              {counts.history}
+            </span>
+          )}
+        </button>
       </div>
 
       {menu && (
@@ -218,46 +227,81 @@ export function Sidebar({
           style={{ left: menu.x, top: menu.y }}
           onClick={(e) => e.stopPropagation()}
         >
-          {(menu.run.status === 'running' || menu.run.status === 'starting') && (
-            <MenuItem
-              icon="stop"
-              label="Encerrar agent"
-              onClick={() => {
-                void window.fleet.stop(menu.run.id)
-                setMenu(null)
-              }}
-            />
-          )}
-          {menu.run.status !== 'completed' && !menu.run.external && (
-            <MenuItem
-              icon="check"
-              label="Concluir tarefa"
-              onClick={() => {
-                void window.fleet.complete(menu.run.id)
-                setMenu(null)
-              }}
-            />
-          )}
-          {menu.run.status === 'completed' && (
-            <MenuItem
-              icon="play"
-              label="Resumir"
-              onClick={() => {
-                void window.fleet.resumeAgent(menu.run.id)
-                onSelect(menu.run.id)
-                setMenu(null)
-              }}
-            />
-          )}
-          {!menu.run.parentId && !menu.run.external && (
-            <MenuItem
-              icon="plus"
-              label="Criar sub-agent vinculado"
-              onClick={() => {
-                onAddSubAgent(menu.run)
-                setMenu(null)
-              }}
-            />
+          {menu.run.archived ? (
+            <>
+              <MenuItem
+                icon="history"
+                label="Restaurar"
+                onClick={() => {
+                  void window.fleet.restoreAgent(menu.run.id)
+                  onSelect(menu.run.id)
+                  setMenu(null)
+                }}
+              />
+              <MenuItem
+                icon="trash"
+                danger
+                label="Excluir definitivamente"
+                onClick={() => {
+                  onDelete(menu.run.id)
+                  setMenu(null)
+                }}
+              />
+            </>
+          ) : (
+            <>
+              {(menu.run.status === 'running' || menu.run.status === 'starting') && (
+                <MenuItem
+                  icon="stop"
+                  label="Encerrar agent"
+                  onClick={() => {
+                    void window.fleet.stop(menu.run.id)
+                    setMenu(null)
+                  }}
+                />
+              )}
+              {menu.run.status !== 'completed' && !menu.run.external && (
+                <MenuItem
+                  icon="check"
+                  label="Concluir tarefa"
+                  onClick={() => {
+                    void window.fleet.complete(menu.run.id)
+                    setMenu(null)
+                  }}
+                />
+              )}
+              {menu.run.status === 'completed' && (
+                <MenuItem
+                  icon="play"
+                  label="Resumir"
+                  onClick={() => {
+                    void window.fleet.resumeAgent(menu.run.id)
+                    onSelect(menu.run.id)
+                    setMenu(null)
+                  }}
+                />
+              )}
+              {!menu.run.parentId && !menu.run.external && (
+                <MenuItem
+                  icon="plus"
+                  label="Criar sub-agent vinculado"
+                  onClick={() => {
+                    onAddSubAgent(menu.run)
+                    setMenu(null)
+                  }}
+                />
+              )}
+              {!menu.run.external && (
+                <MenuItem
+                  icon="archive"
+                  label="Arquivar (mover p/ histórico)"
+                  onClick={() => {
+                    void window.fleet.archiveAgent(menu.run.id)
+                    setMenu(null)
+                  }}
+                />
+              )}
+            </>
           )}
         </div>
       )}
@@ -268,16 +312,22 @@ export function Sidebar({
 function MenuItem({
   icon,
   label,
-  onClick
+  onClick,
+  danger
 }: {
   icon: IconName
   label: string
   onClick: () => void
+  danger?: boolean
 }): JSX.Element {
   return (
     <button
       onClick={onClick}
-      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+      className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs ${
+        danger
+          ? 'text-red-600 hover:bg-red-500/10 dark:text-red-400'
+          : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700'
+      }`}
     >
       <Icon name={icon} size={14} />
       {label}

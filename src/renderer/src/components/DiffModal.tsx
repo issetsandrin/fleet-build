@@ -289,9 +289,9 @@ export function DiffModal({
   const allRead = treeFiles.length > 0 && readCount === treeFiles.length
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6 dark:bg-black/50" onClick={onClose}>
+    <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6 dark:bg-black/50" onClick={onClose}>
       <div
-        className="flex h-[94vh] w-[98vw] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-700 shadow-2xl dark:border-white/10 dark:bg-[#1b1b1d] dark:text-slate-200"
+        className="animate-dialog-in flex h-[94vh] w-[98vw] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-700 shadow-2xl dark:border-white/10 dark:bg-[#1b1b1d] dark:text-slate-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* header */}
@@ -392,11 +392,13 @@ export function DiffModal({
                     )
                   })()}
                 </div>
-                {view === 'split' && activeSideFile ? (
-                  <SideFileDiff file={activeSideFile} />
-                ) : (
-                  <FileDiff file={activeFile} />
-                )}
+                <div key={view} className="animate-tab-in">
+                  {view === 'split' && activeSideFile ? (
+                    <SideFileDiff file={activeSideFile} />
+                  ) : (
+                    <FileDiff file={activeFile} />
+                  )}
+                </div>
               </div>
             )}
           </div>

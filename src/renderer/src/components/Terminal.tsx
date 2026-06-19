@@ -1,8 +1,64 @@
 import { useEffect, useRef, useState } from 'react'
+import ReactMarkdown, { type Components } from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import type { ActivityEntry, AgentStatus } from '@shared/types'
 
 function time(ts: number): string {
   return new Date(ts).toLocaleTimeString('pt-BR', { hour12: false })
+}
+
+/**
+ * Preserva as quebras de linha simples do texto escrito pelo usuário ao renderizar
+ * como markdown (o markdown padrão colapsa um \n solto). Adiciona hard breaks fora
+ * de blocos de código cercados (```), mantendo parágrafos (linhas em branco) intactos.
+ */
+function withHardBreaks(src: string): string {
+  let inFence = false
+  return src
+    .split('\n')
+    .map((line) => {
+      if (/^\s*```/.test(line)) {
+        inFence = !inFence
+        return line
+      }
+      if (inFence || line.trim() === '') return line
+      return line.replace(/\s+$/, '') + '  '
+    })
+    .join('\n')
+}
+
+// Markdown compacto para a "caixa de prompt" (tom esmeralda, legível como documento).
+const PROMPT_MD: Components = {
+  p: ({ node, ...p }) => <p className="my-1 leading-relaxed first:mt-0 last:mb-0" {...p} />,
+  strong: ({ node, ...p }) => <strong className="font-semibold text-emerald-100" {...p} />,
+  em: ({ node, ...p }) => <em className="italic" {...p} />,
+  ul: ({ node, ...p }) => <ul className="my-1 ml-4 list-disc space-y-0.5" {...p} />,
+  ol: ({ node, ...p }) => <ol className="my-1 ml-4 list-decimal space-y-0.5" {...p} />,
+  li: ({ node, ...p }) => <li className="pl-0.5" {...p} />,
+  h1: ({ node, ...p }) => (
+    <h1 className="mb-1 mt-2 text-sm font-bold text-emerald-100 first:mt-0" {...p} />
+  ),
+  h2: ({ node, ...p }) => (
+    <h2 className="mb-1 mt-2 text-sm font-semibold text-emerald-100 first:mt-0" {...p} />
+  ),
+  h3: ({ node, ...p }) => (
+    <h3 className="mb-0.5 mt-1.5 font-semibold text-emerald-100 first:mt-0" {...p} />
+  ),
+  a: ({ node, ...p }) => (
+    <a
+      className="underline decoration-emerald-400/50 hover:text-emerald-100"
+      target="_blank"
+      rel="noreferrer"
+      {...p}
+    />
+  ),
+  code: ({ node, ...p }) => (
+    <code className="rounded bg-emerald-400/10 px-1 py-0.5 font-mono text-[12px] text-emerald-100" {...p} />
+  ),
+  blockquote: ({ node, ...p }) => (
+    <blockquote className="my-1 border-l-2 border-emerald-400/40 pl-2 italic text-emerald-200/80" {...p} />
+  ),
+  hr: () => <hr className="my-2 border-emerald-400/20" />
 }
 
 /** Renderiza uma linha do stream do Claude no estilo do terminal. */
@@ -10,11 +66,13 @@ function Line({ e }: { e: ActivityEntry }): JSX.Element {
   switch (e.kind) {
     case 'prompt':
       return (
-        <div className="my-2 flex w-full items-start gap-2 rounded-md border border-emerald-500/20 bg-emerald-500/[0.07] px-2.5 py-1.5">
-          <span className="select-none text-emerald-400">❯</span>
-          <span className="min-w-0 flex-1 whitespace-pre-wrap break-words font-semibold text-emerald-200">
-            {e.text}
-          </span>
+        <div className="my-2 flex w-full items-start gap-2 rounded-md border border-emerald-400/15 bg-emerald-400/[0.05] px-2.5 py-2">
+          <span className="select-none pt-0.5 text-emerald-300/80">❯</span>
+          <div className="min-w-0 flex-1 break-words font-sans text-[13px] text-emerald-50/80">
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={PROMPT_MD}>
+              {withHardBreaks(e.text)}
+            </ReactMarkdown>
+          </div>
         </div>
       )
     case 'thinking':
@@ -23,14 +81,14 @@ function Line({ e }: { e: ActivityEntry }): JSX.Element {
       )
     case 'assistant':
       return (
-        <div className="my-2 w-full whitespace-pre-wrap break-words rounded-md border border-sky-500/40 bg-sky-500/10 px-2.5 py-1.5 text-sky-200">
+        <div className="my-2 w-full whitespace-pre-wrap break-words rounded-md border border-sky-400/25 bg-sky-400/[0.06] px-2.5 py-1.5 text-sky-200/90">
           {e.text}
         </div>
       )
     case 'tool':
       return (
         <div className="mt-1 flex gap-2">
-          <span className="select-none text-sky-400">⏺</span>
+          <span className="select-none text-sky-300/80">⏺</span>
           <span className="break-words font-medium text-slate-300">{e.text}</span>
         </div>
       )
@@ -44,8 +102,8 @@ function Line({ e }: { e: ActivityEntry }): JSX.Element {
     case 'result':
       return (
         <div className="mt-1 flex gap-2">
-          <span className="select-none text-emerald-400">✓</span>
-          <span className="text-emerald-300">{e.text}</span>
+          <span className="select-none text-emerald-300/80">✓</span>
+          <span className="text-emerald-200/85">{e.text}</span>
         </div>
       )
     case 'error':
@@ -122,7 +180,7 @@ export function Terminal({
           </div>
         )}
         {activity.map((e, i) => (
-          <div key={`${e.ts}-${i}`} className="group/line" title={time(e.ts)}>
+          <div key={`${e.ts}-${i}`} className="group/line animate-line-in" title={time(e.ts)}>
             <Line e={e} />
           </div>
         ))}
@@ -132,8 +190,8 @@ export function Terminal({
           <div
             className={
               streaming.kind === 'thinking'
-                ? 'mt-1 whitespace-pre-wrap break-words italic text-slate-500'
-                : 'my-2 w-full whitespace-pre-wrap break-words rounded-md border border-sky-500/40 bg-sky-500/10 px-2.5 py-1.5 text-sky-200'
+                ? 'animate-line-in mt-1 whitespace-pre-wrap break-words italic text-slate-500'
+                : 'animate-line-in my-2 w-full whitespace-pre-wrap break-words rounded-md border border-sky-400/25 bg-sky-400/[0.06] px-2.5 py-1.5 text-sky-200/90'
             }
           >
             {streaming.text}
@@ -143,8 +201,8 @@ export function Terminal({
 
         {/* indicador de atividade: spinner + ação atual + cronômetro */}
         {running && !streaming?.text && (
-          <div className="mt-2 flex items-center gap-2 text-slate-400">
-            <span className="select-none text-sky-400">{frame}</span>
+          <div className="animate-fade-in mt-2 flex items-center gap-2 text-slate-400">
+            <span className="select-none text-sky-300/80">{frame}</span>
             <span className="truncate">{currentActivity || 'trabalhando…'}</span>
             <span className="tabular-nums text-slate-600">· {idleSecs}s</span>
           </div>

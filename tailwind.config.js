@@ -13,8 +13,21 @@ export default {
         idle: '#64748b'
       },
       fontFamily: {
-        // Mono usada pelo Bitbucket em blocos de código.
+        // Sans do Bitbucket (empacotada via @font-face no index.css).
+        sans: [
+          'Atlassian Sans',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          'Segoe UI',
+          'Roboto',
+          'Oxygen',
+          'Ubuntu',
+          'Helvetica Neue',
+          'sans-serif'
+        ],
+        // Mono do Bitbucket (Atlassian Mono, empacotada via @font-face).
         mono: [
+          'Atlassian Mono',
           'SFMono-Regular',
           'Consolas',
           'JetBrains Mono',

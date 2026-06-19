@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AgentRun, ChangedFile } from '@shared/types'
+import { Collapse } from './Collapse'
 import { FileTree } from './FileTree'
 import { Icon } from './Icon'
 import { TodoList } from './TodoList'
@@ -29,6 +30,25 @@ export function ReviewPanel({ run, busy, onOpenDiff, onAction }: Props): JSX.Ele
       const next = !prev
       try {
         localStorage.setItem('fleet:tasksCollapsed', next ? '0' : '1')
+      } catch {
+        /* ignora */
+      }
+      return next
+    })
+  }
+  // seção de Changes recolhível (preferência global persistida)
+  const [changesOpen, setChangesOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('fleet:changesCollapsed') !== '1'
+    } catch {
+      return true
+    }
+  })
+  const toggleChanges = (): void => {
+    setChangesOpen((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('fleet:changesCollapsed', next ? '0' : '1')
       } catch {
         /* ignora */
       }
@@ -87,47 +107,62 @@ export function ReviewPanel({ run, busy, onOpenDiff, onAction }: Props): JSX.Ele
         )}
       </div>
 
-      {/* CHANGES — metade de cima */}
-      <div className={`flex min-h-0 flex-col ${hasTasks ? 'flex-1' : 'flex-1'}`}>
-        <div className="flex items-center justify-between px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300">
-          <span className="inline-flex items-center gap-1.5">
-            <Icon name="diff" size={14} /> Changes
-            {files.length > 0 && <span className="tabular-nums opacity-70">{files.length}</span>}
-          </span>
+      {/* CHANGES — metade de cima; recolhível (divide o espaço vertical quando aberto) */}
+      <div
+        className="flex-grow-anim flex min-h-0 flex-col"
+        style={{ flexGrow: changesOpen ? 1 : 0 }}
+      >
+        <button
+          onClick={toggleChanges}
+          title={changesOpen ? 'Recolher changes' : 'Expandir changes'}
+          className="flex w-full shrink-0 items-center gap-2 px-3 py-2 text-left text-sm font-medium text-slate-600 hover:bg-slate-100/60 dark:text-slate-300 dark:hover:bg-white/5"
+        >
+          <Icon
+            name="chevron-right"
+            size={14}
+            className={`shrink-0 transition-transform duration-300 ${changesOpen ? 'rotate-90' : ''}`}
+          />
+          <Icon name="diff" size={14} className="shrink-0" />
+          <span>Changes</span>
           {files.length > 0 && (
-            <span className="font-mono text-xs">
+            <span className="tabular-nums text-xs opacity-70">{files.length}</span>
+          )}
+          {files.length > 0 && (
+            <span className="ml-auto shrink-0 font-mono text-xs">
               <span className="text-emerald-500">+{totalAdds}</span>{' '}
               <span className="text-red-400">−{totalDels}</span>
             </span>
           )}
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-          {files.length === 0 ? (
-            <p className="px-2 py-6 text-center text-xs text-slate-400 dark:text-slate-600">
-              Nenhuma alteração ainda.
-            </p>
-          ) : (
-            <FileTree files={files} onPick={(path) => onOpenDiff(path)} />
-          )}
-        </div>
+        </button>
+        <Collapse open={changesOpen} className={changesOpen ? 'min-h-0 flex-1' : ''}>
+          <div className="h-full overflow-y-auto pb-2">
+            {files.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-slate-400 dark:text-slate-600">
+                <Icon name="diff" size={22} className="opacity-50" />
+                Nenhuma alteração ainda.
+              </div>
+            ) : (
+              <FileTree files={files} onPick={(path) => onOpenDiff(path)} />
+            )}
+          </div>
+        </Collapse>
       </div>
 
       {/* TAREFAS — metade de baixo; recolhível (divide o espaço vertical quando aberto) */}
       {hasTasks && (
         <div
-          className={`flex min-h-0 flex-col border-t border-slate-200 dark:border-white/5 ${
-            tasksOpen ? 'flex-1' : 'shrink-0'
-          }`}
+          className="flex-grow-anim flex min-h-0 flex-col border-t border-slate-200 dark:border-white/5"
+          style={{ flexGrow: tasksOpen ? 1 : 0 }}
         >
           <button
             onClick={toggleTasks}
             title={tasksOpen ? 'Minimizar tarefas' : 'Expandir tarefas'}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium text-slate-600 hover:bg-slate-100/60 dark:text-slate-300 dark:hover:bg-white/5"
+            className="flex w-full shrink-0 items-center gap-2 px-3 py-2 text-left text-sm font-medium text-slate-600 hover:bg-slate-100/60 dark:text-slate-300 dark:hover:bg-white/5"
           >
             <Icon
               name="chevron-right"
               size={14}
-              className={`shrink-0 transition ${tasksOpen ? 'rotate-90' : ''}`}
+              className={`shrink-0 transition-transform duration-300 ${tasksOpen ? 'rotate-90' : ''}`}
             />
             <Icon name="review" size={14} className="shrink-0" />
             <span>Tasks</span>
@@ -137,11 +172,11 @@ export function ReviewPanel({ run, busy, onOpenDiff, onAction }: Props): JSX.Ele
               {pctTasks}%
             </span>
           </button>
-          {tasksOpen && (
-            <div className="min-h-0 flex-1 overflow-y-auto border-t border-slate-200 px-3 pb-3 pt-2 dark:border-white/5">
+          <Collapse open={tasksOpen} className={tasksOpen ? 'min-h-0 flex-1' : ''}>
+            <div className="h-full overflow-y-auto border-t border-slate-200 px-3 pb-3 pt-2 dark:border-white/5">
               <TodoList todos={run.todos} hideSummary />
             </div>
-          )}
+          </Collapse>
         </div>
       )}
     </div>

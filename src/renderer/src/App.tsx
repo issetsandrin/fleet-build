@@ -9,7 +9,7 @@ import { TopBar } from './components/TopBar'
 import { useAgents } from './hooks/useAgents'
 import { useTheme } from './hooks/useTheme'
 
-type Filter = 'active' | 'checkpoint' | 'done'
+type Filter = 'active' | 'checkpoint' | 'done' | 'history'
 
 export default function App(): JSX.Element {
   const agents = useAgents()

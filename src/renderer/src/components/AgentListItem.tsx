@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import type { AgentRun } from '@shared/types'
 import { Icon } from './Icon'
 import { StatusDot } from './StatusBadge'
@@ -17,33 +16,23 @@ export function AgentListItem({
   run,
   selected,
   onClick,
-  onDelete,
   onContextMenu,
   isChild
 }: {
   run: AgentRun
   selected: boolean
   onClick: () => void
-  onDelete: (id: string) => void
   onContextMenu?: (e: React.MouseEvent, run: AgentRun) => void
   isChild?: boolean
 }): JSX.Element {
   const commits = run.git?.commitsAhead ?? 0
   const total = run.todos.length
   const done = run.todos.filter((t) => t.status === 'completed').length
-  const [confirm, setConfirm] = useState(false)
 
   // tempo de execução total: ao vivo se rodando, senão até a última atividade
   const isActive = run.status === 'running' || run.status === 'starting'
   const lastTs = run.activity.length ? run.activity[run.activity.length - 1].ts : run.updatedAt
   const duration = fmtDuration((isActive ? Date.now() : Math.max(lastTs, run.startedAt)) - run.startedAt)
-
-  // some a confirmação se o item deixar de estar selecionado/rerenderizar muito
-  useEffect(() => {
-    if (!confirm) return
-    const t = setTimeout(() => setConfirm(false), 4000)
-    return () => clearTimeout(t)
-  }, [confirm])
 
   const stop = (e: React.MouseEvent): void => e.stopPropagation()
 
@@ -54,11 +43,11 @@ export function AgentListItem({
         e.preventDefault()
         onContextMenu?.(e, run)
       }}
-      className={`group relative cursor-pointer rounded-lg px-3 py-2.5 transition ${
+      className={`group animate-line-in relative cursor-pointer rounded-lg border border-slate-200/80 px-3 py-2.5 transition dark:border-white/[0.07] ${
         isChild ? 'ml-4 border-l-2 border-slate-200 pl-3 dark:border-white/10' : ''
       } ${
         selected
-          ? 'bg-emerald-500/10 ring-1 ring-inset ring-emerald-500/30 hover:bg-emerald-500/15'
+          ? 'border-emerald-500/25 bg-emerald-500/[0.06] hover:bg-emerald-500/10'
           : 'hover:bg-slate-200/60 dark:hover:bg-white/5'
       }`}
     >
@@ -97,44 +86,34 @@ export function AgentListItem({
         </div>
       )}
 
-      {/* excluir (aparece no hover; pede confirmação) */}
-      <div className="absolute bottom-2 right-2">
-        {confirm ? (
-          <div className="flex items-center gap-1" onClick={stop}>
+      {/* ação rápida no hover: arquivar (ativas) ou restaurar (no histórico) */}
+      {!run.external && (
+        <div className="absolute bottom-2 right-2">
+          {run.archived ? (
             <button
-              title="Confirmar exclusão"
+              title="Restaurar do histórico"
               onClick={(e) => {
                 stop(e)
-                onDelete(run.id)
+                void window.fleet.restoreAgent(run.id)
               }}
-              className="rounded bg-red-600 p-1 text-white hover:bg-red-500"
+              className="rounded p-1 text-slate-400 opacity-0 transition hover:bg-emerald-500/15 hover:text-emerald-500 group-hover:opacity-100"
             >
-              <Icon name="check" size={12} />
+              <Icon name="history" size={13} />
             </button>
+          ) : (
             <button
-              title="Cancelar"
+              title="Arquivar (mover p/ histórico)"
               onClick={(e) => {
                 stop(e)
-                setConfirm(false)
+                void window.fleet.archiveAgent(run.id)
               }}
-              className="rounded bg-slate-300 p-1 text-slate-700 hover:bg-slate-400 dark:bg-slate-700 dark:text-slate-200"
+              className="rounded p-1 text-slate-400 opacity-0 transition hover:bg-slate-300/60 hover:text-slate-600 group-hover:opacity-100 dark:hover:bg-white/10 dark:hover:text-slate-200"
             >
-              <Icon name="x" size={12} />
+              <Icon name="archive" size={13} />
             </button>
-          </div>
-        ) : (
-          <button
-            title="Excluir agent"
-            onClick={(e) => {
-              stop(e)
-              setConfirm(true)
-            }}
-            className="rounded p-1 text-slate-400 opacity-0 transition hover:bg-red-500/15 hover:text-red-500 group-hover:opacity-100"
-          >
-            <Icon name="trash" size={13} />
-          </button>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

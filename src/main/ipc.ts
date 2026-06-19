@@ -20,6 +20,8 @@ export function registerIpc(): void {
   )
   ipcMain.handle('agent:resume', (_e, id: string) => agentManager.resumeAgent(id))
   ipcMain.handle('agent:complete', (_e, id: string) => agentManager.completeAgent(id))
+  ipcMain.handle('agent:archive', (_e, id: string) => agentManager.archiveAgent(id))
+  ipcMain.handle('agent:restore', (_e, id: string) => agentManager.restoreAgent(id))
   ipcMain.handle('agent:openPR', (_e, id: string) => agentManager.openPR(id))
   ipcMain.handle('agent:cleanup', (_e, id: string) => agentManager.cleanup(id))
   ipcMain.handle('agent:delete', (_e, id: string) => agentManager.deleteAgent(id))
