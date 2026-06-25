@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
-import type { AgentRun, AuthStatus } from '@shared/types'
+import { useEffect, useRef, useState } from 'react'
+import type { AgentRun, AgentStatus, AuthStatus, CommitInfo } from '@shared/types'
 import { AgentDetail } from './components/AgentDetail'
 import { DiffModal } from './components/DiffModal'
 import { NewRunDialog } from './components/NewRunDialog'
 import { SettingsDialog } from './components/SettingsDialog'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
+import { useAgentDetail } from './hooks/useAgentDetail'
 import { useAgents } from './hooks/useAgents'
 import { useTheme } from './hooks/useTheme'
 
@@ -21,13 +22,50 @@ export default function App(): JSX.Element {
   const [newRunPrefill, setNewRunPrefill] = useState<{ repo?: string; context?: string } | undefined>(
     undefined
   )
-  const [diffTarget, setDiffTarget] = useState<{ run: AgentRun; path?: string } | null>(null)
+  const [diffTarget, setDiffTarget] = useState<{
+    run: AgentRun
+    path?: string
+    commit?: CommitInfo
+  } | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [firstRun, setFirstRun] = useState(false)
   const [auth, setAuth] = useState<AuthStatus | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   // rascunho de mensagem por agent (não enviado) — isolado por tarefa
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  // badge de "novidade" por card: marcado quando o status pula p/ revisão
+  // (checkpoint) ou concluído enquanto o card não está aberto; some ao abri-lo.
+  const [updates, setUpdates] = useState<Record<string, 'checkpoint' | 'completed'>>({})
+  const prevStatusRef = useRef<Map<string, AgentStatus>>(new Map())
+
+  useEffect(() => {
+    const prev = prevStatusRef.current
+    const fresh: Record<string, 'checkpoint' | 'completed'> = {}
+    const live = new Set<string>()
+    for (const a of agents) {
+      live.add(a.id)
+      const before = prev.get(a.id)
+      prev.set(a.id, a.status)
+      // ignora a 1ª observação, status inalterado e o card já aberto (o usuário vê ao vivo)
+      if (!before || before === a.status || a.id === selectedId) continue
+      if (a.status === 'checkpoint') fresh[a.id] = 'checkpoint'
+      else if (a.status === 'completed') fresh[a.id] = 'completed'
+    }
+    // libera ids de runs que sumiram (evita vazar referências)
+    for (const id of [...prev.keys()]) if (!live.has(id)) prev.delete(id)
+    if (Object.keys(fresh).length) setUpdates((u) => ({ ...u, ...fresh }))
+  }, [agents, selectedId])
+
+  // abrir o card limpa seu badge de novidade
+  useEffect(() => {
+    if (!selectedId) return
+    setUpdates((u) => {
+      if (!u[selectedId]) return u
+      const next = { ...u }
+      delete next[selectedId]
+      return next
+    })
+  }, [selectedId])
 
   useEffect(() => {
     window.fleet.authStatus().then(setAuth)
@@ -57,7 +95,10 @@ export default function App(): JSX.Element {
     return () => clearTimeout(t)
   }, [toast])
 
-  const selected = agents.find((a) => a.id === selectedId) ?? null
+  // resumo leve (lista) + detalhe completo do selecionado (canal dedicado)
+  const detail = useAgentDetail(selectedId)
+  const summary = agents.find((a) => a.id === selectedId) ?? null
+  const selected = detail && detail.id === selectedId ? detail : summary
   const canLaunch = auth ? auth.ok : true
 
   return (
@@ -67,6 +108,7 @@ export default function App(): JSX.Element {
         <Sidebar
           agents={agents}
           selectedId={selectedId}
+          updates={updates}
           onSelect={setSelectedId}
           onNew={() => {
             setNewRunParent(null)
@@ -97,6 +139,7 @@ export default function App(): JSX.Element {
           <AgentDetail
             run={selected}
             onDiff={(run, path) => setDiffTarget({ run, path })}
+            onOpenCommit={(run, commit) => setDiffTarget({ run, commit })}
             onError={setToast}
             draft={drafts[selected.id] ?? ''}
             onDraftChange={(value) => setDrafts((d) => ({ ...d, [selected.id]: value }))}
@@ -109,7 +152,7 @@ export default function App(): JSX.Element {
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center text-center text-slate-400 dark:text-slate-600">
             <div className="mb-3 text-5xl">◎</div>
-            <p className="text-lg text-slate-500 dark:text-slate-400">Nenhum agent ainda</p>
+            <p className="text-lg text-slate-500 dark:text-slate-400">Nenhuma tarefa ainda</p>
             <p className="mt-1 text-sm">
               Clique em <span className="font-medium text-emerald-600 dark:text-emerald-400">+ Nova tarefa</span>{' '}
               para iniciar uma demanda.
@@ -135,6 +178,7 @@ export default function App(): JSX.Element {
         <DiffModal
           run={diffTarget.run}
           initialPath={diffTarget.path}
+          commit={diffTarget.commit}
           onClose={() => setDiffTarget(null)}
         />
       )}

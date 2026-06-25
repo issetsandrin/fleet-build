@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { ChangedFile, FileStatus } from '@shared/types'
 import { Icon, type IconName } from './Icon'
 
@@ -161,7 +161,7 @@ export function FileTree({
 }): JSX.Element {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const toggle = (path: string): void => setCollapsed((c) => ({ ...c, [path]: !c[path] }))
-  const root = buildTree(files)
+  const root = useMemo(() => buildTree(files), [files])
   return (
     <div className="px-1">
       <Subtree

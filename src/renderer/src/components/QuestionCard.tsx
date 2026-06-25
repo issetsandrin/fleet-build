@@ -69,7 +69,7 @@ export function QuestionCard({
           <Icon name="chat" size={13} />
         </span>
         <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-          O agent precisa de uma resposta
+          A tarefa precisa de uma resposta
         </span>
         {total > 1 && (
           <span className="ml-auto shrink-0 text-[11px] tabular-nums text-slate-400 dark:text-slate-500">

@@ -106,6 +106,21 @@ body,
   margin: 0;
 }
 
+/* ─── Nitidez do texto em todo o app ──────────────────────────────────────────
+   Aplicado no html para valer em TUDO (inclusive inputs e portais/modais):
+   - antialiased + grayscale: texto claro sobre fundo escuro fica fino e limpo,
+     sem o "negrito borrado" do subpixel (efeito principal no macOS);
+   - optimizeLegibility: ativa kerning e ligaduras;
+   - font-optical-sizing: auto: usa o eixo óptico das fontes variáveis
+     (Atlassian Sans/Mono), deixando os traços mais definidos em cada tamanho;
+   - antialiasing padrão da borda das fontes (mantém os traços nítidos). */
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-optical-sizing: auto;
+}
+
 body {
   /* Stack tipográfico do Bitbucket / Atlassian Design System.
      "Atlassian Sans" é empacotada no app (vide @font-face acima); o restante
@@ -113,7 +128,17 @@ body {
   font-family:
     'Atlassian Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu,
     'Helvetica Neue', sans-serif;
-  -webkit-font-smoothing: antialiased;
+}
+
+/* Alguns navegadores não herdam a suavização nos controles de formulário —
+   força a herança para inputs/botões/textarea ficarem tão nítidos quanto o resto. */
+input,
+button,
+textarea,
+select {
+  font-family: inherit;
+  -webkit-font-smoothing: inherit;
+  -moz-osx-font-smoothing: inherit;
 }
 
 /* scrollbar discreta */

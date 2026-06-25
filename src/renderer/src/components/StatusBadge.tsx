@@ -29,7 +29,7 @@ export function statusMeta(status: AgentStatus, prUrl?: string): Meta {
     case 'paused':
       return { label: 'pausado', text: 'text-slate-600 dark:text-slate-300', dot: 'bg-slate-500', icon: 'stop' }
     case 'completed':
-      return { label: 'concluído', text: 'text-blue-600 dark:text-blue-400', dot: 'bg-blue-500', icon: 'check-circle' }
+      return { label: 'concluído', text: 'text-emerald-600 dark:text-emerald-400', dot: 'bg-emerald-500', icon: 'check-circle' }
     case 'error':
       return { label: 'erro', text: 'text-red-600 dark:text-red-300', dot: 'bg-red-500', icon: 'x' }
     case 'external':

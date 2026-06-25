@@ -3,20 +3,51 @@ import { basename } from 'path'
 import { app } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
-import type { ActivityEntry, AgentQuestion, AgentRun, NewRunInput, SlashCommand } from '@shared/types'
+import type {
+  ActivityEntry,
+  AgentQuestion,
+  AgentRun,
+  ChangedFile,
+  CommitInfo,
+  NewRunInput,
+  SlashCommand
+} from '@shared/types'
 import { AgentSession, describeTool, probeCommands } from './agent-session'
 import { getConfig } from './config'
-import { computeGitStats, fullDiff, listChangedFiles } from './git'
-import { buildLaunchPrompt, buildOpenPrPrompt } from './prompts'
+import {
+  branchWebUrl,
+  commitChangedFiles,
+  commitDiff,
+  computeGitStats,
+  fullDiff,
+  inferBase,
+  listChangedFiles,
+  listCommits
+} from './git'
+import {
+  buildContinueBranchPrompt,
+  buildLaunchPrompt,
+  buildOpenPrPrompt,
+  buildReviewPrompt
+} from './prompts'
 import { store } from './store'
 import { findTranscript, parsePlanFromTranscript, transcriptMtime } from './transcript'
-import { cleanupWorktree, deriveTaskId, listRepos, prepareWorktree, slugify } from './worktrees'
+import {
+  branchSlug,
+  cleanupWorktree,
+  deriveTaskId,
+  listRepos,
+  prepareWorktree,
+  prepareWorktreeFromBranch
+} from './worktrees'
 
 /** Orquestra o ciclo de vida dos agents lançados pelo app. */
 class AgentManager {
   private sessions = new Map<string, AgentSession>()
   // Evita reparsear o transcript quando não mudou.
   private planMtime = new Map<string, number>()
+  // Debounce do refresh de git por agent (disparado por eventos que mexem no FS).
+  private gitRefreshTimers = new Map<string, NodeJS.Timeout>()
   // Cache global dos slash commands (compartilhado por todos os runs).
   private commandsCache: SlashCommand[] = []
   private commandsLoading = false
@@ -86,6 +117,17 @@ class AgentManager {
     )
   }
 
+  /** Tools que potencialmente alteram o working tree → vale recalcular o git. */
+  private isMutatingTool(name: string): boolean {
+    return (
+      name === 'Edit' ||
+      name === 'Write' ||
+      name === 'MultiEdit' ||
+      name === 'NotebookEdit' ||
+      name === 'Bash'
+    )
+  }
+
   /** Registra uma pergunta do agent (AskUserQuestion) para resposta inline. */
   private setQuestion(id: string, input: any): void {
     const qs = Array.isArray(input?.questions) ? input.questions : []
@@ -124,19 +166,26 @@ class AgentManager {
       )
     }
 
+    const fromBranch = input.sourceBranch?.trim()
     const taskId = deriveTaskId(input.title, input.context)
-    const slug = slugify(input.title || input.context, 40)
+    const slug = branchSlug(input.title, input.context, taskId)
     const now = Date.now()
     const id = randomUUID()
+
+    // No fluxo "iniciar de uma branch", tipo/base saem do prefixo da branch e o
+    // título cai para o nome da branch quando não informado.
+    const base = fromBranch ? inferBase(fromBranch) : input.base
+    const type = fromBranch ? (base === 'dev' ? 'feature' : 'hotfix') : input.type
+    const title = input.title || (fromBranch ? fromBranch : taskId)
 
     const run: AgentRun = {
       id,
       parentId: input.parentId,
-      title: input.title || taskId,
+      title,
       prompt: '',
       repo: input.repo,
-      type: input.type,
-      base: input.base,
+      type,
+      base,
       status: 'starting',
       external: false,
       todos: [],
@@ -160,16 +209,19 @@ class AgentManager {
     input: NewRunInput,
     ids: { taskId: string; slug: string }
   ): Promise<void> {
+    const fromBranch = input.sourceBranch?.trim()
     let worktreePath: string
     let branch: string
     try {
-      const prep = await prepareWorktree({
-        repo: input.repo,
-        task: ids.taskId,
-        slug: ids.slug,
-        type: input.type,
-        base: input.base
-      })
+      const prep = fromBranch
+        ? await prepareWorktreeFromBranch({ repo: input.repo, branch: fromBranch })
+        : await prepareWorktree({
+            repo: input.repo,
+            task: ids.taskId,
+            slug: ids.slug,
+            type: input.type,
+            base: input.base
+          })
       worktreePath = prep.worktreePath
       branch = prep.branch
     } catch (err) {
@@ -182,9 +234,18 @@ class AgentManager {
 
     const run = store.get(id)
     if (!run) return // pode ter sido excluído enquanto preparava
-    const prompt = buildLaunchPrompt(input, { worktreePath, branch })
+    const prompt = input.review
+      ? buildReviewPrompt({ worktreePath, branch }, input.context)
+      : fromBranch
+        ? buildContinueBranchPrompt(input, { worktreePath, branch })
+        : buildLaunchPrompt(input, { worktreePath, branch })
     store.patch(id, { worktreePath, branch, prompt, status: 'running' })
-    this.pushActivity(id, 'prompt', `${input.title}${input.context ? '\n' + input.context : ''}`)
+    const activityLabel = input.review
+      ? `Revisar branch ${branch}${input.context?.trim() ? '\n' + input.context : ''}`
+      : fromBranch
+        ? `Continuar branch ${branch}${input.context?.trim() ? '\n' + input.context : ''}`
+        : `${input.title}${input.context ? '\n' + input.context : ''}`
+    this.pushActivity(id, 'prompt', activityLabel)
     await this.refreshGit(id)
 
     this.runSession(id, {
@@ -354,6 +415,31 @@ class AgentManager {
     return listChangedFiles(run.worktreePath, run.base).catch(() => [])
   }
 
+  async getCommits(id: string): Promise<CommitInfo[]> {
+    const run = store.get(id)
+    if (!run?.worktreePath) return []
+    return listCommits(run.worktreePath, run.base).catch(() => [])
+  }
+
+  async getBranchUrl(id: string): Promise<string | null> {
+    const run = store.get(id)
+    const branch = run?.branch
+    if (!run?.worktreePath || !branch) return null
+    return branchWebUrl(run.worktreePath, branch).catch(() => null)
+  }
+
+  async getCommitFiles(id: string, hash: string): Promise<ChangedFile[]> {
+    const run = store.get(id)
+    if (!run?.worktreePath) return []
+    return commitChangedFiles(run.worktreePath, hash).catch(() => [])
+  }
+
+  async getCommitDiff(id: string, hash: string): Promise<string> {
+    const run = store.get(id)
+    if (!run?.worktreePath) return '(sem worktree)'
+    return commitDiff(run.worktreePath, hash).catch(() => '(erro ao obter diff)')
+  }
+
   async refreshGit(id: string): Promise<void> {
     const run = store.get(id)
     if (!run?.worktreePath) return
@@ -365,12 +451,29 @@ class AgentManager {
     }
   }
 
+  /**
+   * Agenda um refresh de git debounced (800ms), disparado por eventos que mexem no
+   * working tree (tools de edição/bash, fim de turno). Substitui a dependência do
+   * poll cego: em vez de spawnar `git` a cada poucos segundos para todo mundo, só
+   * recalcula quando algo realmente mudou. Coalesce rajadas de edições num só refresh.
+   */
+  private scheduleGitRefresh(id: string): void {
+    if (this.gitRefreshTimers.has(id)) return
+    const t = setTimeout(() => {
+      this.gitRefreshTimers.delete(id)
+      void this.refreshGit(id)
+    }, 800)
+    this.gitRefreshTimers.set(id, t)
+  }
+
   private pushActivity(id: string, kind: ActivityEntry['kind'], text: string): void {
     const run = store.get(id)
     if (!run || !text) return
     // Mantém um histórico longo (toda a conversa do agent), com teto p/ memória.
-    const activity = [...run.activity, { ts: Date.now(), kind, text }].slice(-600)
-    store.patch(id, { activity })
+    // Corte AMORTIZADO: deixa crescer até 800 e só então fatia p/ 600 — evita uma
+    // realocação extra (.slice) a cada inserção; corta ~1x a cada 200 entradas.
+    const activity = [...run.activity, { ts: Date.now(), kind, text }]
+    store.patch(id, { activity: activity.length > 800 ? activity.slice(-600) : activity })
   }
 
   private setCurrent(id: string, text: string): void {
@@ -396,15 +499,20 @@ class AgentManager {
         this.setCommands(commands)
         store.patch(id, { commands })
       },
-      onStreamStart: (kind) => store.patch(id, { streaming: { kind, text: '' } }),
+      // streaming é efêmero (não vai pro disco) → patches VOLÁTEIS: atualizam a UI
+      // sem reagendar a gravação completa do estado a cada token.
+      onStreamStart: (kind) => store.patch(id, { streaming: { kind, text: '' } }, { volatile: true }),
       onStreamDelta: (text) => {
         const run = store.get(id)
         if (!run) return
         const cur = run.streaming ?? { kind: 'assistant' as const, text: '' }
         const next = cur.text + text
-        store.patch(id, {
-          streaming: { kind: cur.kind, text: next.length > 8000 ? next.slice(-8000) : next }
-        })
+        // Corte amortizado: cresce até 12000 e só então fatia p/ 8000.
+        store.patch(
+          id,
+          { streaming: { kind: cur.kind, text: next.length > 12000 ? next.slice(-8000) : next } },
+          { volatile: true }
+        )
       },
       onAssistantText: (text) => {
         this.pushActivity(id, 'assistant', text.length > 4000 ? text.slice(0, 3999) + '…' : text)
@@ -423,6 +531,16 @@ class AgentManager {
           this.setQuestion(id, input) // pergunta respondível inline
           return
         }
+        if (name === 'ExitPlanMode' || name === 'exit_plan_mode') {
+          // agent saiu do planejamento → libera execução autônoma (Auto) e
+          // registra a transição com destaque no terminal
+          const run = store.get(id)
+          if (run?.permissionMode === 'plan') this.setMode(id, 'bypassPermissions')
+          this.pushActivity(id, 'plan', 'Plano aprovado — modo alterado para Auto')
+          this.setCurrent(id, 'Plano aprovado')
+          void this.refreshPlan(id)
+          return
+        }
         if (this.isPlanTool(name)) {
           void this.refreshPlan(id) // plano vem do transcript (nomes/status reais)
           return
@@ -430,6 +548,8 @@ class AgentManager {
         const label = describeTool(name, input)
         this.pushActivity(id, 'tool', label)
         this.setCurrent(id, label)
+        // tool mexeu no FS → recalcula git (debounced), sem esperar o poll lento
+        if (this.isMutatingTool(name)) this.scheduleGitRefresh(id)
       },
       onToolResult: (text) => {
         if (this.isPlanResult(text)) {
@@ -450,10 +570,25 @@ class AgentManager {
         // guarda o relatório final (markdown) para exibição destacada
         const report = (r.text || '').trim()
         if (!r.ok) {
-          store.patch(id, { status: 'error', error: `Sessão: ${r.subtype}`, costUsd: r.costUsd })
+          // motivo legível por subtype + detalhe REAL do erro quando o SDK o fornece
+          // (em `r.text`) ou, na falta, a última saída de erro registrada na conversa.
+          const label =
+            r.subtype === 'error_max_turns'
+              ? 'Limite de turnos da sessão atingido'
+              : r.subtype === 'error_during_execution'
+                ? 'Erro durante a execução da sessão'
+                : `Sessão encerrada (${r.subtype})`
+          const lastErr = [...(run?.activity ?? [])]
+            .reverse()
+            .find((a) => a.kind === 'error')
+          const real = (r.text || '').trim() || (lastErr?.text || '').trim()
+          const error = real ? `${label}\n\n${real}` : label
+          store.patch(id, { status: 'error', error, costUsd: r.costUsd })
         } else if (run?.prUrl) {
+          // turno bem-sucedido → limpa qualquer erro preso de um turno anterior
           store.patch(id, {
             status: 'completed',
+            error: undefined,
             costUsd: r.costUsd,
             currentActivity: 'PR aberto',
             ...(report ? { report } : {})
@@ -461,12 +596,14 @@ class AgentManager {
         } else {
           store.patch(id, {
             status: 'checkpoint',
+            error: undefined,
             costUsd: r.costUsd,
             currentActivity: 'Aguardando review',
             ...(report ? { report } : {})
           })
         }
         void this.refreshPlan(id)
+        void this.refreshGit(id) // estado final do diff ao terminar o turno
       },
       onError: (err) => {
         this.pushActivity(id, 'error', err.message)

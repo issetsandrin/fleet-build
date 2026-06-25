@@ -10,7 +10,11 @@ import type {
 
 const api: FleetApi = {
   listAgents: () => ipcRenderer.invoke('agents:list'),
+  getAgent: (id: string) => ipcRenderer.invoke('agent:get', id),
+  subscribeAgent: (id: string | null) => ipcRenderer.invoke('agent:subscribe', id),
   listRepos: () => ipcRenderer.invoke('repos:list'),
+  listBranches: (repo: string, query?: string) =>
+    ipcRenderer.invoke('branches:list', repo, query),
   listCommands: () => ipcRenderer.invoke('commands:list'),
   launch: (input: NewRunInput) => ipcRenderer.invoke('agent:launch', input),
   stop: (id: string) => ipcRenderer.invoke('agent:stop', id),
@@ -26,6 +30,10 @@ const api: FleetApi = {
   dismissSuggestion: (id: string) => ipcRenderer.invoke('agent:dismissSuggestion', id),
   getDiff: (id: string) => ipcRenderer.invoke('agent:diff', id),
   getChangedFiles: (id: string) => ipcRenderer.invoke('agent:changedFiles', id),
+  getCommits: (id: string) => ipcRenderer.invoke('agent:commits', id),
+  getBranchUrl: (id: string) => ipcRenderer.invoke('agent:branchUrl', id),
+  getCommitFiles: (id: string, hash: string) => ipcRenderer.invoke('agent:commitFiles', id, hash),
+  getCommitDiff: (id: string, hash: string) => ipcRenderer.invoke('agent:commitDiff', id, hash),
   openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
   removeCard: (id: string) => ipcRenderer.invoke('agent:removeCard', id),
   authStatus: () => ipcRenderer.invoke('auth:status'),
@@ -37,6 +45,11 @@ const api: FleetApi = {
     const listener = (_e: unknown, agents: AgentRun[]): void => cb(agents)
     ipcRenderer.on('agents:updated', listener)
     return () => ipcRenderer.removeListener('agents:updated', listener)
+  },
+  onAgentDetail: (cb: (run: AgentRun | null) => void) => {
+    const listener = (_e: unknown, run: AgentRun | null): void => cb(run)
+    ipcRenderer.on('agent:detail', listener)
+    return () => ipcRenderer.removeListener('agent:detail', listener)
   }
 }
 

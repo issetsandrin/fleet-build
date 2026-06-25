@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
 import chokidar from 'chokidar'
@@ -8,22 +8,41 @@ import { registerIpc } from './ipc'
 import { store } from './store'
 
 let mainWindow: BrowserWindow | null = null
-let ticker: NodeJS.Timeout | null = null
+let tickerFast: NodeJS.Timeout | null = null
+let tickerSlow: NodeJS.Timeout | null = null
+// Agent atualmente aberto na UI: só ele recebe o detalhe completo (activity etc.).
+let subscribedId: string | null = null
+let lastDetailUpdatedAt = -1
 
-function broadcast(): void {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('agents:updated', store.list())
+/** Push do detalhe completo do agent selecionado (evita reenviar se nada mudou). */
+function pushDetail(force = false): void {
+  if (!mainWindow || mainWindow.isDestroyed() || !subscribedId) return
+  const full = store.getAny(subscribedId)
+  if (!full) {
+    mainWindow.webContents.send('agent:detail', null)
+    lastDetailUpdatedAt = -1
+    return
   }
+  if (!force && full.updatedAt === lastDetailUpdatedAt) return
+  lastDetailUpdatedAt = full.updatedAt
+  mainWindow.webContents.send('agent:detail', full)
 }
 
-// Coalesce atualizações frequentes (stream do agent) num único push ~8x/s.
+function broadcast(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  // Lista leve para todos os cards + detalhe completo só do agent selecionado.
+  mainWindow.webContents.send('agents:updated', store.listSummary())
+  pushDetail()
+}
+
+// Coalesce atualizações frequentes (stream do agent) num único push ~6x/s.
 let broadcastPending: NodeJS.Timeout | null = null
 function scheduleBroadcast(): void {
   if (broadcastPending) return
   broadcastPending = setTimeout(() => {
     broadcastPending = null
     broadcast()
-  }, 120)
+  }, 160)
 }
 
 function createWindow(): void {
@@ -58,34 +77,69 @@ function createWindow(): void {
   }
 }
 
-/** Refresca métricas de git + plano (transcript) dos runs gerenciados. */
-async function tick(): Promise<void> {
-  const managed = store.list().filter((r) => !r.external && r.worktreePath)
-  await Promise.all(
-    managed.flatMap((r) => [agentManager.refreshGit(r.id), agentManager.refreshPlan(r.id)])
-  )
+/** Executa `fn` sobre `items` com no máximo `limit` em paralelo — evita disparar
+ *  uma rajada de processos `git` de uma vez quando há muitos agents. */
+async function mapPool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let i = 0
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length) {
+      const item = items[i++]
+      await fn(item)
+    }
+  })
+  await Promise.all(workers)
+}
+
+const isActive = (s: string): boolean => s === 'running' || s === 'starting'
+
+/** Tick RÁPIDO: só agents ativos (running/starting) — git + plano (transcript).
+ *  É onde o estado realmente muda, então roda em alta frequência. */
+async function tickActive(): Promise<void> {
+  const active = store
+    .list()
+    .filter((r) => !r.external && !r.archived && r.worktreePath && isActive(r.status))
+  await mapPool(active, 4, async (r) => {
+    await agentManager.refreshGit(r.id)
+    await agentManager.refreshPlan(r.id)
+  })
+}
+
+/** Tick LENTO: todos os gerenciados não-arquivados — só git. Captura drift de
+ *  quem está parado (checkpoint/paused/completed/error: commits manuais, estado
+ *  final do diff) sem manter a rajada de `git` de antes a cada poucos segundos. */
+async function tickAll(): Promise<void> {
+  const managed = store.list().filter((r) => !r.external && !r.archived && r.worktreePath)
+  await mapPool(managed, 4, (r) => agentManager.refreshGit(r.id))
 }
 
 function startWatchers(): void {
   store.on('changed', scheduleBroadcast)
 
   // Poll periódico (git stats não disparam eventos de FS confiáveis no root).
-  ticker = setInterval(() => void tick(), 4000)
-  void tick()
+  // Dois ritmos: ativos com frequência alta; todos (drift) com frequência baixa.
+  tickerFast = setInterval(() => void tickActive(), 5000)
+  tickerSlow = setInterval(() => void tickAll(), 30000)
+  void tickAll()
 
   // Detecta criação/remoção de worktrees rapidamente.
   const { worktreesDir } = getConfig()
   if (existsSync(worktreesDir)) {
     chokidar
       .watch(worktreesDir, { depth: 0, ignoreInitial: true, persistent: true })
-      .on('addDir', () => void tick())
-      .on('unlinkDir', () => void tick())
+      .on('addDir', () => void tickAll())
+      .on('unlinkDir', () => void tickAll())
   }
 }
 
 app.whenReady().then(() => {
   store.init()
   registerIpc()
+  // A UI informa qual agent está aberto; só dele enviamos o detalhe completo.
+  ipcMain.handle('agent:subscribe', (_e, id: string | null) => {
+    subscribedId = id
+    lastDetailUpdatedAt = -1
+    pushDetail(true)
+  })
   startWatchers()
   createWindow()
   // popula o autocomplete de slash commands em background (probe leve)
@@ -96,7 +150,14 @@ app.whenReady().then(() => {
   })
 })
 
+// Garante que a última versão do estado vá para o disco (o persist é debounced).
+// No encerramento usamos a versão SÍNCRONA — o processo pode morrer antes de um
+// flush assíncrono completar.
+app.on('before-quit', () => store.flushSync())
+
 app.on('window-all-closed', () => {
-  if (ticker) clearInterval(ticker)
+  if (tickerFast) clearInterval(tickerFast)
+  if (tickerSlow) clearInterval(tickerSlow)
+  store.flushSync()
   if (process.platform !== 'darwin') app.quit()
 })

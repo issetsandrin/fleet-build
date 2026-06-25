@@ -43,7 +43,16 @@ export interface GitStats {
 
 export interface ActivityEntry {
   ts: number
-  kind: 'assistant' | 'tool' | 'output' | 'thinking' | 'system' | 'result' | 'error' | 'prompt'
+  kind:
+    | 'assistant'
+    | 'tool'
+    | 'output'
+    | 'thinking'
+    | 'system'
+    | 'result'
+    | 'error'
+    | 'prompt'
+    | 'plan' // transição de modo (ex.: saída do planejamento via ExitPlanMode)
   text: string
 }
 
@@ -110,11 +119,27 @@ export interface NewRunInput {
   model?: string
   permissionMode?: PermissionMode
   parentId?: string // vincula como sub-agent do agent principal (mesma demanda)
+  // Quando presente, o agent CONTINUA o trabalho de uma branch local existente
+  // (worktree sobre ela) em vez de criar uma branch nova a partir da base.
+  sourceBranch?: string
+  // Tarefa de REVISÃO: worktree sobre a branch, modo plan, e o prompt invoca a
+  // skill /revisar-pr (só passar a branch). Implica sourceBranch.
+  review?: boolean
 }
 
 export interface RepoInfo {
   name: string
   path: string
+}
+
+// Branch local de um repositório, exibida no fluxo "Iniciar de uma branch".
+export interface BranchInfo {
+  name: string
+  relative: string // data relativa do último commit (ex.: "2 horas atrás")
+  committedAt: number // timestamp do último commit (ms) — para ordenação/exibição
+  subject: string // assunto do último commit
+  author: string
+  hasWorktree: boolean // já está em uso num worktree (continuar reutiliza ele)
 }
 
 export type FileStatus = 'added' | 'modified' | 'deleted' | 'renamed'
@@ -124,6 +149,18 @@ export interface ChangedFile {
   additions: number
   deletions: number
   status: FileStatus
+}
+
+// Um commit produzido pelo agent (intervalo origin/<base>..HEAD do worktree).
+export interface CommitInfo {
+  hash: string // hash completo — usado nos comandos git
+  shortHash: string // hash curto exibido na UI
+  subject: string // primeira linha da mensagem
+  author: string
+  relative: string // data relativa (ex.: "2 horas atrás")
+  additions: number
+  deletions: number
+  filesChanged: number
 }
 
 export interface AuthStatus {
@@ -148,8 +185,14 @@ export interface FleetEvents {
 
 // Canais invoke renderer -> main
 export interface FleetApi {
+  // listAgents devolve a versão LEVE (sem activity/report/prompt/commands) — para
+  // o detalhe completo de um agent use getAgent + subscribeAgent/onAgentDetail.
   listAgents(): Promise<AgentRun[]>
+  getAgent(id: string): Promise<AgentRun | null>
+  subscribeAgent(id: string | null): Promise<void>
   listRepos(): Promise<RepoInfo[]>
+  // query opcional: filtra por nome/assunto; retorna no máximo as 10 mais recentes.
+  listBranches(repo: string, query?: string): Promise<BranchInfo[]>
   listCommands(): Promise<SlashCommand[]>
   launch(input: NewRunInput): Promise<AgentRun>
   stop(id: string): Promise<void>
@@ -165,6 +208,10 @@ export interface FleetApi {
   dismissSuggestion(id: string): Promise<void>
   getDiff(id: string): Promise<string>
   getChangedFiles(id: string): Promise<ChangedFile[]>
+  getCommits(id: string): Promise<CommitInfo[]>
+  getBranchUrl(id: string): Promise<string | null>
+  getCommitFiles(id: string, hash: string): Promise<ChangedFile[]>
+  getCommitDiff(id: string, hash: string): Promise<string>
   openExternal(url: string): Promise<void>
   removeCard(id: string): Promise<void>
   authStatus(): Promise<AuthStatus>
@@ -173,4 +220,5 @@ export interface FleetApi {
   getConfig(): Promise<AppConfig>
   setConfig(patch: Partial<AppConfig>): Promise<AppConfig>
   onAgentsUpdated(cb: (agents: AgentRun[]) => void): () => void
+  onAgentDetail(cb: (run: AgentRun | null) => void): () => void
 }

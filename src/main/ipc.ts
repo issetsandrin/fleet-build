@@ -4,12 +4,14 @@ import { agentManager } from './agent-manager'
 import { authStatus } from './auth'
 import { getConfig, isFirstRun, setConfig } from './config'
 import { store } from './store'
-import { listRepos } from './worktrees'
+import { listBranches, listRepos } from './worktrees'
 
 /** Registra todos os canais invoke renderer -> main. */
 export function registerIpc(): void {
-  ipcMain.handle('agents:list', () => store.list())
+  ipcMain.handle('agents:list', () => store.listSummary())
+  ipcMain.handle('agent:get', (_e, id: string) => store.getAny(id) ?? null)
   ipcMain.handle('repos:list', () => listRepos())
+  ipcMain.handle('branches:list', (_e, repo: string, query?: string) => listBranches(repo, query))
   ipcMain.handle('commands:list', () => agentManager.getCommands())
 
   ipcMain.handle('agent:launch', (_e, input: NewRunInput) => agentManager.launch(input))
@@ -28,6 +30,14 @@ export function registerIpc(): void {
   ipcMain.handle('agent:dismissSuggestion', (_e, id: string) => agentManager.dismissSuggestion(id))
   ipcMain.handle('agent:diff', (_e, id: string) => agentManager.getDiff(id))
   ipcMain.handle('agent:changedFiles', (_e, id: string) => agentManager.getChangedFiles(id))
+  ipcMain.handle('agent:commits', (_e, id: string) => agentManager.getCommits(id))
+  ipcMain.handle('agent:branchUrl', (_e, id: string) => agentManager.getBranchUrl(id))
+  ipcMain.handle('agent:commitFiles', (_e, id: string, hash: string) =>
+    agentManager.getCommitFiles(id, hash)
+  )
+  ipcMain.handle('agent:commitDiff', (_e, id: string, hash: string) =>
+    agentManager.getCommitDiff(id, hash)
+  )
   ipcMain.handle('agent:removeCard', (_e, id: string) => agentManager.removeCard(id))
 
   ipcMain.handle('shell:openExternal', (_e, url: string) => shell.openExternal(url))

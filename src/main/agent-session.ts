@@ -290,7 +290,10 @@ export class AgentSession {
     }
     if (type === 'result') {
       const subtype = message?.subtype ?? 'unknown'
-      const ok = subtype === 'success' && !message?.is_error
+      // `subtype` é a fonte de verdade do SDK: 'success' = turno concluído.
+      // (não cruzar com `is_error`, que às vezes vem truthy num 'success' e gerava
+      //  o falso "Sessão: success" no topo da tarefa)
+      const ok = subtype === 'success'
       this.cb.onResult?.({
         ok,
         subtype,

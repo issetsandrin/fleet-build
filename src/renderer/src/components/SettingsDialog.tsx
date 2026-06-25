@@ -35,16 +35,19 @@ export function SettingsDialog({ onClose, onError, firstRun }: Props): JSX.Eleme
   }
 
   const field =
-    'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100'
+    'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-[#161617] dark:text-slate-100'
   const label = 'mb-1 block text-xs text-slate-500 dark:text-slate-400'
 
   return (
     <div
-      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center p-6"
       onClick={firstRun ? undefined : onClose}
     >
+      {/* dim sólido (sem backdrop-blur): o blur re-rasteriza a tela inteira a cada
+          repintura do fundo — caro e engasga a UI quando há um agent rodando atrás. */}
+      <div className="animate-fade-in absolute inset-0 bg-black/60 dark:bg-black/70" />
       <div
-        className="animate-dialog-in w-full max-w-lg rounded-xl border border-slate-300 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+        className="animate-dialog-in relative w-full max-w-lg rounded-xl border border-slate-300 bg-white p-5 shadow-2xl shadow-black/30 ring-1 ring-black/5 dark:border-white/10 dark:bg-[#1f1f22] dark:shadow-black/50 dark:ring-white/10"
         onClick={(e) => e.stopPropagation()}
         // Isola o teclado dos atalhos globais (Shift+Tab / Ctrl+C) registrados no
         // window pelo AgentDetail, que segue montado por baixo do modal.
@@ -82,7 +85,7 @@ export function SettingsDialog({ onClose, onError, firstRun }: Props): JSX.Eleme
                   const dir = await window.fleet.pickFolder(cfg.projectsDir)
                   if (dir) set({ projectsDir: dir, worktreesDir: `${dir}/.worktrees` })
                 }}
-                className="shrink-0 rounded-md border border-slate-300 px-3 text-sm text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="shrink-0 rounded-md border border-slate-300 px-3 text-sm text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
               >
                 Procurar…
               </button>
@@ -112,7 +115,7 @@ export function SettingsDialog({ onClose, onError, firstRun }: Props): JSX.Eleme
                 </select>
               </div>
               <div>
-                <label className={label}>Máx. agents simultâneos</label>
+                <label className={label}>Máx. tarefas simultâneas</label>
                 <input
                   type="number"
                   min={1}
@@ -128,7 +131,7 @@ export function SettingsDialog({ onClose, onError, firstRun }: Props): JSX.Eleme
               {!firstRun && (
                 <button
                   onClick={onClose}
-                  className="rounded-md px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="rounded-md px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
                 >
                   Cancelar
                 </button>
